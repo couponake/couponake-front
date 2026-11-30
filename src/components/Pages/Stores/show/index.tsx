@@ -134,6 +134,7 @@ const ShowStore = ({ slug }: { slug: string }) => {
         store_voters={store.voters}
         store_isInFavorites={store.isInFavorites}
         locale={locale}
+        updated_at={store.content_updated_at || store.created_at}
         t={t}
       />
       <section className="container flex flex-col md:flex-row-reverse gap-10 pt-6 md:pt-10 lg:pt-10 pb-5">
