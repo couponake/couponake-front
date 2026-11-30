@@ -1,6 +1,5 @@
 'use client'
 import React from 'react'
-import { useClientNow } from '@/hooks/useClientNow'
 import Image from 'next/image'
 import { StarIcon } from 'lucide-react'
 import RateThisComponent from '@/components/StorePageComponents/RateThisComponent'
@@ -16,12 +15,14 @@ interface HeaderProps {
   store_voters: number
   store_isInFavorites: boolean
   locale: string
+  updated_at?: string
   t: any
 }
 
-function StoreHeader({ store_id, store_slug, store_image, store_title, isMobile, store_rate, store_voters, store_isInFavorites, locale, t }: HeaderProps) {
-  // Visitor's clock, not the ISR generation time (see useClientNow)
-  const now = useClientNow()
+function StoreHeader({ store_id, store_slug, store_image, store_title, isMobile, store_rate, store_voters, store_isInFavorites, locale, updated_at, t }: HeaderProps) {
+  // Real last content change (content_updated_at from the API, same date as schema dateModified and sitemap lastmod).
+  // Fixed timezone/calendar/digits so the server and the browser render identical text.
+  const updated = updated_at ? new Date(updated_at) : null
   return (
     <header className="w-full">
       <div className="bg-gradient-to-r from-main-700 to-main-600 shadow-lg">
@@ -66,15 +67,17 @@ function StoreHeader({ store_id, store_slug, store_image, store_title, isMobile,
                   <div className="flex items-center gap-2 text-white text-sm">
                     <p>
                       {t("Last updated")} {": "}
-                      {now && (
-                        <>
-                          {now.toLocaleDateString(locale === "ar" ? 'ar-SA' : 'en-US', {
+                      {updated && !isNaN(updated.getTime()) && (
+                        <time dateTime={updated.toISOString()}>
+                          {updated.toLocaleDateString(locale === "ar" ? 'ar-SA' : 'en-US', {
                             year: 'numeric',
                             month: 'long',
                             day: 'numeric',
+                            timeZone: 'UTC',
+                            calendar: 'gregory',
+                            numberingSystem: 'latn',
                           })}
-                          {" ( " + `${t("Today")}` + " ) "}
-                        </>
+                        </time>
                       )}
                     </p>
                   </div>
