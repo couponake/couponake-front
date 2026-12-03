@@ -19,7 +19,7 @@ const HomeLayout = async ({
   generalSettings: Settings;
 }) => {
   // Footer links change rarely; cache for 1 hour instead of refetching on every page render.
-  const response: FooterLinksResponse = await api.static("home/footer-links", 3600);
+  const response: FooterLinksResponse = await api.static("home/footer-links", 21600);
   const footerLinks = response?.data as footerLinkType[];
 
   const safeSettings = structuredClone(generalSettings);

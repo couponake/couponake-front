@@ -14,21 +14,22 @@ import { getSettingEnabled } from "@/services/getIndexingSettings";
 import { SettingsEnum } from "@/types/settingsEnum";
 
 // ISR: every published store is rendered once at build time and served from
-// the edge from the first request; pages are refreshed in the background
-// every `revalidate` seconds. Stores created after the build are rendered on
-// demand (dynamicParams is true by default) and cached the same way.
-export const revalidate = 300;
+// the edge from the first request. Any dashboard edit of something shown on the
+// page refreshes it at once (backend FrontendRevalidationObserver -> /api/revalidate),
+// so the time window only covers time-based parts (expired coupons, month name)
+// and keeps crawler bursts off the API. Stores created after the build are
+// rendered on demand (dynamicParams is true by default) and cached the same way.
+export const revalidate = 21600;
 export const dynamicParams = true;
 
-// Store data is cached for 5 minutes (stale-while-revalidate) instead of
-// being fetched from the API on every page view.
-const STORE_REVALIDATE = 300;
+// Store data is cached for 6 hours (same window as the page, refreshed on demand by tag).
+const STORE_REVALIDATE = 21600;
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
 
-// Retry waits for the store fetches. api.couponake.com sits behind a Cloudflare
-// rate limit of 200 requests / 10 s per IP that blocks for 10 s, so the last
-// wait outlasts a block.
-const RETRY_DELAYS_MS = [1000, 3000, 11000];
+// One retry only: under load every extra attempt multiplies the requests that
+// reach an already busy API (28 Nov 2026 incident). A failed render is an
+// uncached 500 and the next visit tries again.
+const RETRY_DELAYS_MS = [3000];
 const FETCH_TIMEOUT_MS = 15000;
 
 export async function generateStaticParams() {
