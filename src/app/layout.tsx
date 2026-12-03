@@ -32,7 +32,7 @@ interface homeSeoType {
 
 const getSeo = async (): Promise<homeSeoType> => {
   try {
-    const data: any = await api.static("home/seo");
+    const data: any = await api.static("home/seo", 21600);
     return data.seo as homeSeoType;
   } catch (error) {
     console.log(error);

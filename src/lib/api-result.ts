@@ -13,9 +13,8 @@
  * error is an uncached 500 at runtime and a retried/failed build at build
  * time; neither can be indexed as "gone".
  *
- * Retry waits: api.couponake.com sits behind a Cloudflare rate limit of
- * 200 requests / 10 s per IP that blocks for 10 s, so the last wait outlasts
- * a block.
+ * One retry only: under load every extra attempt multiplies the requests that
+ * reach an already busy API (28 Nov 2026 incident).
  */
 export type ApiResult<T> =
   | { kind: "ok"; data: T }
@@ -23,7 +22,7 @@ export type ApiResult<T> =
   | { kind: "not_found" };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "";
-const RETRY_DELAYS_MS = [1000, 3000, 11000];
+const RETRY_DELAYS_MS = [3000];
 const FETCH_TIMEOUT_MS = 15000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
