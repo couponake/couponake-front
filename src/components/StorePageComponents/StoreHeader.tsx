@@ -14,15 +14,10 @@ interface HeaderProps {
   store_rate: string
   store_voters: number
   store_isInFavorites: boolean
-  locale: string
-  updated_at?: string
   t: any
 }
 
-function StoreHeader({ store_id, store_slug, store_image, store_title, isMobile, store_rate, store_voters, store_isInFavorites, locale, updated_at, t }: HeaderProps) {
-  // Real last content change (content_updated_at from the API, same date as schema dateModified and sitemap lastmod).
-  // Fixed timezone/calendar/digits so the server and the browser render identical text.
-  const updated = updated_at ? new Date(updated_at) : null
+function StoreHeader({ store_id, store_slug, store_image, store_title, isMobile, store_rate, store_voters, store_isInFavorites, t }: HeaderProps) {
   return (
     <header className="w-full">
       <div className="bg-gradient-to-r from-main-700 to-main-600 shadow-lg">
@@ -46,42 +41,19 @@ function StoreHeader({ store_id, store_slug, store_image, store_title, isMobile,
                 <h1 className="text-sm sm:text-base md:text-xl lg:text-xl xl:text-2xl text-white font-bold">
                   {store_title}
                 </h1>
-                <div className="w-fit flex items-center gap-2">
-                  {/* Rating shown only when real visitors have voted (no default "1/5 (1 vote)"). */}
-                  {!isMobile && Number(store_voters) > 0 && (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <StarIcon className="text-yellow-400 fill-yellow-400 w-5 h-5" />
-                        <span className="text-white font-medium">
-                          {Number(store_rate).toFixed(1)}
-                          <span className="text-white">/5</span>
-                        </span>
-                        <span className="text-white text-sm">
-                          ({store_voters} {t("Votes")})
-                        </span>
-                      </div>
-
-                      <div className="h-4 w-px bg-gray-300 mx-1"></div>
-                    </>
-                  )}
-                  <div className="flex items-center gap-2 text-white text-sm">
-                    <p>
-                      {t("Last updated")} {": "}
-                      {updated && !isNaN(updated.getTime()) && (
-                        <time dateTime={updated.toISOString()}>
-                          {updated.toLocaleDateString(locale === "ar" ? 'ar-SA' : 'en-US', {
-                            year: 'numeric',
-                            month: 'long',
-                            day: 'numeric',
-                            timeZone: 'UTC',
-                            calendar: 'gregory',
-                            numberingSystem: 'latn',
-                          })}
-                        </time>
-                      )}
-                    </p>
+                {/* Rating shown only when real visitors have voted (no default "1/5 (1 vote)"). */}
+                {!isMobile && Number(store_voters) > 0 && (
+                  <div className="w-fit flex items-center gap-2">
+                    <StarIcon className="text-yellow-400 fill-yellow-400 w-5 h-5" />
+                    <span className="text-white font-medium">
+                      {Number(store_rate).toFixed(1)}
+                      <span className="text-white">/5</span>
+                    </span>
+                    <span className="text-white text-sm">
+                      ({store_voters} {t("Votes")})
+                    </span>
                   </div>
-                </div>
+                )}
               </div>
               {!isMobile && (
                 <div className="w-fit flex flex-wrap items-center justify-center gap-2 bg-green-500/0">
