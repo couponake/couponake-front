@@ -9,6 +9,7 @@ import Hero from "./Hero";
 import BestStoresWrapperClientSide from "./BestStoresWrapperClientSide";
 import { useTranslations } from "next-intl";
 import LatestCoupons from "./LatestCoupons";
+import RecentStoresLinks from "./RecentStoresLinks";
 
 const StoreCarousel = dynamic(() => import("./StoreCarousel"));
 const AdsWrapperClientSide = dynamic(() => import("./AdsWrapperClientSide"));
@@ -49,10 +50,12 @@ const Main = ({
           <StoreCarousel
             className="max-w-full min-h-30"
             title="Latest Stores"
-            stores={latest_stores}
+            stores={latest_stores.slice(0, 10)}
           />
         </div>
       ) : null}
+
+      {latest_stores?.length > 0 ? <RecentStoresLinks stores={latest_stores} /> : null}
 
       <LatestCoupons />
       <AdsWrapperClientSide />
