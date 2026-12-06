@@ -143,6 +143,8 @@
     "registration_success": "Registration successful! Please log in.",
     "reset_success": "Password reset successful! You can now log in."
   },
+  "Recently added stores": "Recently added stores",
+  "Store discount code": "{name} discount code",
   "View all": "View all",
   "Discount code": "Discount code",
   "Share": "Share",

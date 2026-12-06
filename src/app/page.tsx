@@ -18,7 +18,7 @@ export default async function Home() {
     await Promise.all([
       getCachedData("home/general-banners"),
       getCachedData("home/featured-stores"),
-      getCachedData("home/latest-stores"),
+      getCachedData("home/latest-stores?limit=60"),
     ]);
 
   const graph = buildGraph([

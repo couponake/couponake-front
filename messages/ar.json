@@ -129,6 +129,8 @@
     "password_mismatch": "كلمات المرور غير متطابقة",
     "password_requirements": "يجب أن تكون كلمة المرور مكونة من 8 أحرف على الأقل."
   },
+  "Recently added stores": "متاجر مضافة حديثا",
+  "Store discount code": "كود خصم {name}",
   "View all": "عرض الكل",
   "Discount code": "كوبون خصم",
   "Share": "مشاركة",
