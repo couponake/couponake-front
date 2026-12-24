@@ -21,7 +21,8 @@ function services(fetchImpl) {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
     }).outputText;
     const sandbox = {
-      module, exports: module.exports, console,
+      module, exports: module.exports,
+      console: { ...console, error: () => {} },
       process: { env: { NEXT_PUBLIC_API_URL: "https://api.example.test/api/" } },
       AbortSignal, Response,
       setTimeout: (fn) => setTimeout(fn, 0),
@@ -59,6 +60,15 @@ function fixture(overrides = {}) {
 }
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status });
+}
+// A sitemap that cannot read its settings answers an uncached 503 (#41): not a
+// 404 ("sitemap disabled"), not an empty 200, and not an unhandled 500.
+async function assertSitemapUnavailable(s) {
+  const response = await s.load("src/app/sitemap/main/route.ts").GET();
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("retry-after"), "300");
+  assert.equal(await response.text(), "");
 }
 test("valid settings retain every enabled page and sitemap section", async () => {
   const s = services(() => json(fixture()));
@@ -104,17 +114,17 @@ const invalid = [
   ["duplicate flag", () => { const f = fixture(); f.data.settings.push(f.data.settings[0]); return f; }],
 ];
 for (const [label, make] of invalid) {
-  test("HTTP 200 with " + label + " throws instead of noindex or sitemap 404", async () => {
+  test("HTTP 200 with " + label + " throws for pages and is a sitemap 503, not noindex or sitemap 404", async () => {
     const s = services(() => json(make()));
     await assert.rejects(s.load("src/services/getIndexingSettings.ts").getSettingEnabled("stores"));
-    await assert.rejects(s.load("src/app/sitemap/main/route.ts").GET());
+    await assertSitemapUnavailable(s);
   });
 }
 for (const status of [401, 403, 404, 429, 500, 503]) {
-  test("HTTP " + status + " propagates to page metadata and sitemap callers", async () => {
+  test("HTTP " + status + " propagates to page metadata and is a sitemap 503", async () => {
     const s = services(() => json({ message: "upstream failure" }, status));
     await assert.rejects(s.load("src/services/getIndexingSettings.ts").getSettingEnabled("blogs"));
-    await assert.rejects(s.load("src/app/sitemap/main/route.ts").GET());
+    await assertSitemapUnavailable(s);
   });
 }
 test("malformed JSON and network timeouts do not become indexing flags", async () => {
