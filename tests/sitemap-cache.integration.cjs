@@ -18,6 +18,14 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const SUCCESS_CACHE = "public, s-maxage=3600, stale-while-revalidate=86400";
 // Dataset b: 120 stores (3 pages), 305 blogs (2 pages), 5 countries, 7 categories.
 const api = createFakeApi(datasets.b);
+// When each settings request reached the fake API (ms), to tell a retry from a first attempt.
+const settingsAt = [];
+const respond = api.respond;
+api.respond = (url, headers) => {
+  const result = respond(url, headers);
+  if (api.requests.at(-1).kind === "settings") settingsAt.push(Date.now());
+  return result;
+};
 // [path, golden file, the lists the route reads]
 const routes = [
   ["/sitemap", "index-with-blogs", ["stores", "blogs"]],
@@ -225,12 +233,17 @@ export async function GET() {
     if (settingsDown) api.setAll(mode);
     else { api.modes.settings = "ok"; api.setLists(mode); }
     before = { ...api.calls };
+    const settingsMark = settingsAt.length;
     await invalidate();
     for (const [route, name] of routes) assertGolden(await get(route), name, mode + ", read that starts the refresh: " + route);
     await waitForCalls(before);
     if (settingsDown) {
       await quiet(retried ? 3600 : 600);
-      assert.ok(api.calls.settings >= before.settings + (retried ? 2 : 1), mode + ": the settings refresh did not run to its end");
+      const seen = settingsAt.slice(settingsMark);
+      assert.ok(seen.length >= 1, mode + ": no settings refresh reached the API");
+      // Every route starts its own settings refresh, so a count cannot tell a retry
+      // from a first attempt; the 3 s between the first and the last request can.
+      if (retried) assert.ok(seen.at(-1) - seen[0] >= 2500, mode + ": the settings retry had not run before the second round of reads");
     }
     for (const [route, name] of routes) assertGolden(await get(route), name, mode + ", after the failed refresh: " + route);
     if (retried) await quiet(3600);
