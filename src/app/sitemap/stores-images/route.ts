@@ -1,8 +1,9 @@
 import { getSitemapSettingEnabled } from "@/services/getSitemapIndexingSettings";
 import { getAllStoresData } from "@/lib/sitemap-utils";
+import { sitemapUnavailable } from "@/lib/sitemap-response";
 import { NextResponse } from "next/server";
 
-export async function GET() {
+async function render() {
   const baseURL = "https://couponake.com/sitemap/";
   //get Settings
   const storesSettings = await getSitemapSettingEnabled();
@@ -36,4 +37,12 @@ export async function GET() {
       "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
     },
   });
+}
+
+export async function GET() {
+  try {
+    return await render();
+  } catch (error) {
+    return sitemapUnavailable("/sitemap/stores-images", error);
+  }
 }

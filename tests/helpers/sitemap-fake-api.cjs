@@ -116,7 +116,13 @@ function createFakeApi(sizes) {
       if (mode === "gpt-p1") { list = []; meta = { last_page: 0, total }; }
       if (mode === "gpt-p1-full") { list = []; meta = { ...meta, last_page: 0 }; }
       if (mode === "agy-1") meta = { ...meta, last_page: 0 };
-      const body = kind === "countries" ? { status: "success" } : { success: true };
+      let body = kind === "countries" ? { status: "success" } : { success: true };
+      if (mode === "failed-flag") {
+        // A failure envelope sent as HTTP 200 with an empty, self-consistent list.
+        body = kind === "countries" ? { status: "error" } : { success: false };
+        list = [];
+        meta = { current_page: page, last_page: kind === "countries" ? 0 : 1, per_page: perPage, total: 0 };
+      }
       body[listKey] = list;
       body[metaKey] = meta;
       return { status: 200, body: JSON.stringify(body) };

@@ -1,11 +1,12 @@
 import { getSitemapSettingEnabled } from "@/services/getSitemapIndexingSettings";
 import { getAllStoresData } from "@/lib/sitemap-utils";
+import { sitemapUnavailable } from "@/lib/sitemap-response";
 import { NextResponse } from "next/server";
 
 // <lastmod> only when the API reports a real content change; never a generated timestamp.
 const lastmod = (d?: string) => (d ? `<lastmod>${d}</lastmod>` : "");
 
-export async function GET(
+async function render(
   request: Request,
   { params }: { params: Promise<{ page: string }> },
 ) {
@@ -48,4 +49,15 @@ export async function GET(
       "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
     },
   });
+}
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ page: string }> },
+) {
+  try {
+    return await render(request, context);
+  } catch (error) {
+    return sitemapUnavailable("/sitemap/stores/[page]", error);
+  }
 }

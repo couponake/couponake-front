@@ -1,9 +1,17 @@
 // app/sitemap.xml/route.ts
 import { getSitemapSettingEnabled } from "@/services/getSitemapIndexingSettings";
 import { getAllBlogsData, getAllStoresData } from "@/lib/sitemap-utils";
+import { sitemapUnavailable } from "@/lib/sitemap-response";
 import { NextResponse } from "next/server";
 
-export async function GET() {
+// Next.js treats app/sitemap/route.ts as a metadata route: unlike the other nine
+// sitemap routes it would be prerendered at build time and kept as a static (ISR)
+// entry, and a 503 returned during a refresh of that entry is stored like any
+// other response. Run it per request instead; what it reads is cached, and kept
+// through failed refreshes, in sitemap-utils.
+export const dynamic = "force-dynamic";
+
+async function render() {
   const baseURL = "https://couponake.com/sitemap/";
   //get Settings
   const settings = await getSitemapSettingEnabled();
@@ -11,10 +19,15 @@ export async function GET() {
     return new NextResponse("", { status: 404 });
   }
 
+  // A disabled section is never fetched; the two enabled ones are read together.
+  const [blogPages, slugs] = await Promise.all([
+    settings.blogs ? getAllBlogsData(1) : null,
+    settings.stores ? getAllStoresData(1) : null,
+  ]);
+
   //blogs pages
   const blogsURLs = [];
-  if (settings.blogs) {
-    const blogPages = await getAllBlogsData(1);
+  if (blogPages) {
     const blogTotalPages =
       blogPages.slugs.length === 0 ? 0 : blogPages.totalPages;
     for (let page = 1; page <= blogTotalPages; page++) {
@@ -27,8 +40,7 @@ export async function GET() {
   //stores images & pages
   const StoreImagesURLs = [];
   const storesURLs = [];
-  if (settings.stores) {
-    const slugs = await getAllStoresData(1);
+  if (slugs) {
     const StoresPages = slugs.storesSlugs.length === 0 ? 0 : slugs.totalPages;
     for (let page = 1; page <= StoresPages; page++) {
       StoreImagesURLs.push(`<sitemap>
@@ -74,4 +86,12 @@ export async function GET() {
       "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
     },
   });
+}
+
+export async function GET() {
+  try {
+    return await render();
+  } catch (error) {
+    return sitemapUnavailable("/sitemap", error);
+  }
 }

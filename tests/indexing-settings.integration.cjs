@@ -53,11 +53,13 @@ const api = http.createServer((req, res) => {
     "src/lib/api-result.ts", "src/lib/indexing-settings.ts",
     "src/services/GetSettingsRequest.ts", "src/services/getIndexingSettings.ts",
     "src/services/getSitemapIndexingSettings.ts", "src/types/settingsEnum.ts",
-    "src/app/sitemap/main/route.ts"
+    "src/app/sitemap/main/route.ts", "src/lib/sitemap-response.ts"
   ]) copy(file);
   write("src/types/index.ts", 'export type Settings = { menus: unknown[]; notifications: unknown[]; settings: { id: number; name: string; val: string }[] };');
   write("package.json", JSON.stringify({ private: true, dependencies: { next: "16.3.0", react: "19.2.3", "react-dom": "19.2.3" } }));
-  fs.symlinkSync(fs.realpathSync(path.join(root, "node_modules")), path.join(dir, "node_modules"), "dir");
+  // A junction needs no special privilege on Windows; elsewhere this is a plain symlink.
+  fs.symlinkSync(fs.realpathSync(path.join(root, "node_modules")), path.join(dir, "node_modules"),
+    process.platform === "win32" ? "junction" : "dir");
   write("next.config.js", 'module.exports = { experimental: { cpus: 1 } };');
   write("tsconfig.json", JSON.stringify({
     compilerOptions: {
@@ -90,14 +92,18 @@ const api = http.createServer((req, res) => {
   }
   const get = async route => {
     const r = await fetch(origin + route, { signal: AbortSignal.timeout(35000) });
-    return { status: r.status, body: await r.text() };
+    return { status: r.status, body: await r.text(), headers: r.headers };
   };
   const invalidate = async () => assert.equal((await fetch(origin + "/invalidate", { method: "POST" })).status, 200);
   const indexed = r => r.status === 200 && /name="robots" content="index"/.test(r.body);
   const noindexed = r => r.status === 200 && /name="robots" content="noindex"/.test(r.body);
   assert.equal((await get("/probe")).status, 500);
-  assert.equal((await get("/sitemap/main")).status, 500);
-  console.log("PASS cold upstream failure: page and sitemap 500, not false settings or 404");
+  const cold = await get("/sitemap/main");
+  assert.equal(cold.status, 503);
+  assert.equal(cold.headers.get("cache-control"), "no-store");
+  assert.equal(cold.headers.get("retry-after"), "300");
+  assert.equal(cold.body, "");
+  console.log("PASS cold upstream failure: page 500 and uncached sitemap 503, not false settings or 404");
   mode = "valid";
   assert.ok(indexed(await get("/probe")));
   assert.equal(((await get("/sitemap/main")).body.match(/<loc>/g) || []).length, 10);
@@ -115,9 +121,10 @@ const api = http.createServer((req, res) => {
   mode = "failure"; before = calls;
   await invalidate();
   assert.ok(indexed(await get("/probe")));
-  for (let i = 0; calls < before + 4 && i < 220; i++) await sleep(100);
+  // One attempt plus the single retry of fetchApi (RETRY_DELAYS_MS = [3000]).
+  for (let i = 0; calls < before + 2 && i < 220; i++) await sleep(100);
   await sleep(200);
-  assert.ok(calls >= before + 4);
+  assert.ok(calls >= before + 2);
   console.log("PASS cached page stays indexed during 503 refresh retries");
   mode = "valid"; flags = { blogs: "off" };
   await invalidate();

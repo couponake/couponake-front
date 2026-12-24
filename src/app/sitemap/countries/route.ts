@@ -1,8 +1,9 @@
 import { getSitemapSettingEnabled } from "@/services/getSitemapIndexingSettings";
 import { getAllCountries } from "@/lib/sitemap-utils";
+import { sitemapUnavailable } from "@/lib/sitemap-response";
 import { NextResponse } from "next/server";
 
-export async function GET() {
+async function render() {
   const baseURL = "https://couponake.com/";
   //get Settings
   const countriesSettings = await getSitemapSettingEnabled();
@@ -37,4 +38,12 @@ export async function GET() {
       "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
     },
   });
+}
+
+export async function GET() {
+  try {
+    return await render();
+  } catch (error) {
+    return sitemapUnavailable("/sitemap/countries", error);
+  }
 }
