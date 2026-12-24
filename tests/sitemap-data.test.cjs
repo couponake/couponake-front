@@ -17,6 +17,8 @@ const endpoints = {
   categories: page => API_BASE + "home/categories-data?page=" + page + "&per_page=300",
 };
 const body = (api, kind, page) => JSON.parse(api.respond(endpoints[kind](page)).body);
+// The fields of a store the routes print besides the slug, as the loader declares them.
+const STORE_FIELDS = { image: "uri", content_updated_at: "text" };
 // [route file, raw [page] segment, the lists the route reads]
 const routes = [
   [route(""), undefined, ["stores", "blogs"]],
@@ -78,6 +80,14 @@ test("the validator accepts every page the API can legitimately send", () => {
   assert.equal(validateListPage(body(api, "stores", 4), "stores", "pagination", 4, "slug", 50).items.length, 0);
   assert.equal(validateListPage(body(api, "blogs", 2), "blogs", "pagination", 2, "slug", 300).items.length, 5);
   for (const page of [1, 2]) validateListPage(body(api, "countries", page), "data", "meta", page, "name");
+  // A store may lack a logo or a date (null, absent or ""), as on main. Page 1 of
+  // the dataset already has a null image and a null date.
+  const sparse = body(api, "stores", 1);
+  delete sparse.stores[0].image;
+  delete sparse.stores[0].content_updated_at;
+  sparse.stores[1].image = "";
+  sparse.stores[1].content_updated_at = "";
+  assert.equal(validateListPage(sparse, "stores", "pagination", 1, "slug", 50, STORE_FIELDS).items.length, 50);
   for (const page of [1, 2, 3]) validateListPage(body(api, "categories", page), "data", "pagination", page, "slug");
   // An empty site: Laravel reports last_page 1, the countries endpoint reports 0.
   const empty = createFakeApi({ stores: 0, blogs: 0, countries: 0, categories: 0 });
@@ -92,11 +102,12 @@ test("the validator accepts every page the API can legitimately send", () => {
 test("the validator rejects broken and self-contradicting responses", () => {
   const api = createFakeApi(datasets.b);
   const { validateListPage } = createHarness(api).load("src/lib/sitemap-utils.ts");
-  const stores = (value, page = 1) => () => validateListPage(value, "stores", "pagination", page, "slug", 50);
+  const stores = (value, page = 1) => () => validateListPage(value, "stores", "pagination", page, "slug", 50, STORE_FIELDS);
   const good = () => body(api, "stores", 1);
   const meta = { current_page: 1, last_page: 3, per_page: 50, total: 120 };
   const withMeta = change => ({ ...good(), pagination: { ...meta, ...change } });
   const withStores = list => ({ ...good(), stores: list });
+  const withFirst = change => withStores([{ ...good().stores[0], ...change }, ...good().stores.slice(1)]);
   assert.doesNotThrow(stores(good()));
   const broken = {
     "null": null,
@@ -108,6 +119,15 @@ test("the validator rejects broken and self-contradicting responses", () => {
     "entry with a blank slug": withStores([{ slug: "  " }, ...good().stores.slice(1)]),
     "entry with a numeric slug": withStores([{ slug: 7 }, ...good().stores.slice(1)]),
     "entry that is not an object": withStores(["store-1", ...good().stores.slice(1)]),
+    // Values the routes cannot print. Dropping one silently would shrink the image
+    // sitemap behind a 200; caching one would make encodeURI throw on every request.
+    "slug with an unpaired surrogate": withFirst({ slug: "bad-\ud800-entry" }),
+    "numeric image": withFirst({ image: 12345 }),
+    "image that is an object": withFirst({ image: { url: "https://cdn.example.test/1.webp" } }),
+    "image false": withFirst({ image: false }),
+    "image with an unpaired surrogate": withFirst({ image: "https://cdn.example.test/\ud800.webp" }),
+    "numeric date": withFirst({ content_updated_at: 1766500000 }),
+    "date that is a list": withFirst({ content_updated_at: ["2026-12-01"] }),
     "pagination missing": { stores: good().stores },
     "pagination null": { stores: good().stores, pagination: null },
     "string numbers": withMeta({ last_page: "3", total: "120", per_page: "50" }),
@@ -139,10 +159,13 @@ test("the validator rejects broken and self-contradicting responses", () => {
   }
   const country = body(api, "countries", 1);
   country.data[1] = { name: null, meta: {} };
-  assert.throws(() => validateListPage(country, "data", "meta", 1, "name"), /entry without name/);
+  assert.throws(() => validateListPage(country, "data", "meta", 1, "name"), /entry without a usable name/);
+  const lone = body(api, "countries", 1);
+  lone.data[0] = { name: "\ud800", meta: {} };
+  assert.throws(() => validateListPage(lone, "data", "meta", 1, "name"), /entry without a usable name/);
 });
 
-test("the loaders read anonymously, uncached at fetch level, and cache only validated data", async () => {
+test("the loaders read anonymously, without the fetch cache, under their own cache keys and tags", async () => {
   const api = createFakeApi(datasets.b);
   const harness = createHarness(api);
   for (const [file, page] of routes) assert.equal((await harness.get(file, page)).status, 200, file);
@@ -228,7 +251,10 @@ test("a cold failure of anything a route reads is an uncached 503, never an empt
     "bad-json", "empty-object", "partial", "gpt-p1", "gpt-p1-full", "agy-1", "failed-flag"];
   for (const [file, page, kinds] of routes) {
     for (const kind of kinds) {
-      for (const mode of [...failures, ...(kind === "stores" || kind === "blogs" ? ["per-page-10"] : [])]) {
+      const modes = [...failures, "key-surrogate",
+        ...(kind === "stores" || kind === "blogs" ? ["per-page-10", "date-number"] : []),
+        ...(kind === "stores" ? ["image-number", "image-surrogate"] : [])];
+      for (const mode of modes) {
         const api = createFakeApi(datasets.b);
         api.modes[kind] = mode;
         const harness = createHarness(api);
@@ -243,9 +269,46 @@ test("a cold failure of anything a route reads is an uncached 503, never an empt
     for (const mode of ["disconnect", "status:503", "bad-json", "empty-object"]) {
       const api = createFakeApi(datasets.b);
       api.modes.settings = mode;
-      assertUnavailable(await createHarness(api).get(file, page), file + " with settings " + mode);
+      const harness = createHarness(api);
+      assertUnavailable(await harness.get(file, page), file + " with settings " + mode);
+      api.modes.settings = "ok";
+      assert.equal((await harness.get(file, page)).status, 200, file + " recovery after settings " + mode);
     }
   }
+});
+
+test("requests that miss the same list together share one API read, and a failed read is not kept", async () => {
+  // Five routes print from page 1 of the stores list.
+  const together = [[route("")], [route("stores")], [route("stores-images")],
+    [route("stores/[page]"), "1"], [route("stores-images/[page]"), "1"]];
+  const api = createFakeApi(datasets.a);
+  const harness = createHarness(api);
+  // Settings first, so the requests below wait on the stores read only.
+  assert.equal((await harness.get(route("main"))).status, 200);
+  const failed = () => harness.errors.filter(line => line.startsWith("[sitemap] stores refresh failed")).length;
+  // A failing read first: the good read after it proves the failure was not kept.
+  for (const mode of ["status:503", "bad-json", "ok"]) {
+    api.modes.stores = mode;
+    let release;
+    api.hold = { stores: new Promise(resolve => { release = resolve; }) };
+    const calls = api.calls.stores, logged = failed();
+    const pending = together.map(([file, page]) => harness.get(file, page));
+    await new Promise(resolve => setTimeout(resolve, 25));
+    assert.equal(api.calls.stores, calls + 1, mode + ": five requests in flight, one API read");
+    release();
+    for (const response of await Promise.all(pending)) {
+      if (mode === "ok") assert.equal(response.status, 200, mode);
+      else assertUnavailable(response, mode);
+    }
+    assert.equal(api.calls.stores, calls + 1, mode);
+    assert.equal(failed(), logged + (mode === "ok" ? 0 : 1), mode + ": one log line per failed read");
+  }
+  api.hold = undefined;
+  // A different page is a different read.
+  const calls = api.calls.stores;
+  await Promise.all([harness.get(route("stores/[page]"), "2"), harness.get(route("stores-images/[page]"), "2"),
+    harness.get(route("stores/[page]"), "3")]);
+  assert.equal(api.calls.stores, calls + 2);
 });
 
 test("the API answering another page than the one asked for is a failure", async () => {

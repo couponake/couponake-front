@@ -20,6 +20,18 @@ const isObject = (value: unknown): value is Item =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 const optionalText = (value: unknown): string | null =>
   typeof value === "string" && value !== "" ? value : null;
+// encodeURI throws on an unpaired surrogate. A value the routes cannot print must
+// be refused here, before the cache: once stored it would fail on every request.
+const encodable = (value: string): boolean => {
+  try {
+    encodeURI(value);
+    return true;
+  } catch {
+    return false;
+  }
+};
+// "uri" fields are printed through encodeURI, "text" fields as they are.
+type OptionalFields = Record<string, "uri" | "text">;
 
 /**
  * Accepts one page of a paginated list only when it is internally consistent.
@@ -34,6 +46,7 @@ export function validateListPage(
   page: number,
   itemKey: string,
   pinnedPerPage?: number,
+  optionalFields: OptionalFields = {},
 ): ListPage {
   if (!isObject(value)) throw new Error("Sitemap data: response is not an object");
   // The API's failure envelopes arrive with a 4xx/5xx status today; one that
@@ -45,8 +58,17 @@ export function validateListPage(
   for (const item of list) {
     const key = isObject(item) ? item[itemKey] : undefined;
     // One unusable entry rejects the response: it would print a broken <loc>.
-    if (typeof key !== "string" || key.trim() === "")
-      throw new Error(`Sitemap data: entry without ${itemKey}`);
+    if (typeof key !== "string" || key.trim() === "" || !encodable(key))
+      throw new Error(`Sitemap data: entry without a usable ${itemKey}`);
+    // A field the routes print may be missing (null, absent or ""), as it may on
+    // the live site. Any other shape is a broken response: dropping it silently
+    // would shrink the image sitemap, or lose a lastmod, behind a 200.
+    for (const [field, kind] of Object.entries(optionalFields)) {
+      const text = (item as Item)[field];
+      if (text === undefined || text === null) continue;
+      if (typeof text !== "string" || (kind === "uri" && !encodable(text)))
+        throw new Error(`Sitemap data: entry with an unusable ${field}`);
+    }
   }
   const meta = value[metaKey];
   if (!isObject(meta)) throw new Error(`Sitemap data: ${metaKey} is missing`);
@@ -102,12 +124,29 @@ export function createSitemapLoaders(revalidate = 3600, keySuffix = "") {
         throw error;
       }
     };
+  // One upstream read of a list at a time in this server instance: requests that
+  // miss (or refresh) the same entry together share it instead of each calling
+  // the API. The entry is removed as soon as the read settles, so neither a
+  // result nor a failure is ever kept here; the cache below stays the only store.
+  const inFlight = new Map<string, Promise<unknown>>();
+  const shared =
+    <A extends unknown[], T>(name: string, load: (...args: A) => Promise<T>) =>
+    (...args: A): Promise<T> => {
+      const key = `${name}:${JSON.stringify(args)}`;
+      let pending = inFlight.get(key) as Promise<T> | undefined;
+      if (!pending) {
+        pending = logged(name, load)(...args).finally(() => inFlight.delete(key));
+        inFlight.set(key, pending);
+      }
+      return pending;
+    };
 
   const storesPage = unstable_cache(
-    logged("stores", async (page: number) => {
+    shared("stores", async (page: number) => {
       const data = validateListPage(
         await fetchJson(base, `stores/all-stores?page=${page}&per_page=${STORES_PER_PAGE}`),
         "stores", "pagination", page, "slug", STORES_PER_PAGE,
+        { image: "uri", content_updated_at: "text" },
       );
       return {
         slugs: data.items.map((store) => store.slug as string),
@@ -121,10 +160,11 @@ export function createSitemapLoaders(revalidate = 3600, keySuffix = "") {
   );
 
   const blogsPage = unstable_cache(
-    logged("blogs", async (page: number) => {
+    shared("blogs", async (page: number) => {
       const data = validateListPage(
         await fetchJson(base, `blogs?page=${page}&per_page=${BLOGS_PER_PAGE}`),
         "blogs", "pagination", page, "slug", BLOGS_PER_PAGE,
+        { content_updated_at: "text" },
       );
       return {
         slugs: data.items.map((blog) => blog.slug as string),
@@ -139,7 +179,7 @@ export function createSitemapLoaders(revalidate = 3600, keySuffix = "") {
   // Whole list or nothing: never a truncated list, never a mix of two snapshots.
   const wholeList = (name: string, path: string, metaKey: string, itemKey: string) =>
     unstable_cache(
-      logged(name, async () => {
+      shared(name, async () => {
         const read = async (page: number) =>
           validateListPage(
             await fetchJson(base, `${path}?page=${page}&per_page=${LIST_PER_PAGE}`),

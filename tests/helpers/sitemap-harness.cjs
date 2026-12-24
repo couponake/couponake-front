@@ -21,6 +21,10 @@ function createHarness(api, { stubs = {} } = {}) {
   async function fetchStub(url, options) {
     fetchOptions.push({ url, options });
     const result = api.respond(url, options?.headers ?? {});
+    // api.hold = { stores: promise }: the answer for that endpoint waits for the
+    // promise, so a test can have several requests in flight at the same time.
+    const held = api.hold?.[api.requests.at(-1).kind];
+    if (held) await held;
     if (result.disconnect) throw new TypeError("fetch failed");
     const empty = result.status === 204 || (result.status >= 300 && result.status < 400);
     return new Response(empty ? null : result.body, {

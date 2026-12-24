@@ -6,10 +6,19 @@
 const SETTING_NAMES = ["super_site", "categories", "stores", "countries", "blogs",
   "contact_us", "faqs", "syas-alkhsosy-alafdl", "shrot-alastkhdam", "mn-nhn"];
 const KINDS = {
-  stores: { listKey: "stores", metaKey: "pagination" },
-  blogs: { listKey: "blogs", metaKey: "pagination" },
-  countries: { listKey: "data", metaKey: "meta" },
-  categories: { listKey: "data", metaKey: "pagination" },
+  stores: { listKey: "stores", metaKey: "pagination", itemKey: "slug" },
+  blogs: { listKey: "blogs", metaKey: "pagination", itemKey: "slug" },
+  countries: { listKey: "data", metaKey: "meta", itemKey: "name" },
+  categories: { listKey: "data", metaKey: "pagination", itemKey: "slug" },
+};
+// One entry of an otherwise complete, consistent page carries a value the routes
+// cannot print: [field, value]. "key" stands for the endpoint's slug or name.
+// U+D800 alone is an unpaired surrogate: valid in JSON, refused by encodeURI.
+const BAD_ENTRY = {
+  "key-surrogate": ["key", "bad-\ud800-entry"],
+  "image-number": ["image", 12345],
+  "image-surrogate": ["image", "https://cdn.example.test/logos/\ud800.webp"],
+  "date-number": ["content_updated_at", 1766500000],
 };
 const pad = n => String(n).padStart(2, "0");
 
@@ -64,7 +73,8 @@ function createFakeApi(sizes) {
     data: makeDataset(sizes),
     flags: {},
     // Per endpoint: "ok", "status:<code>", "disconnect", "bad-json", "empty-object",
-    // "partial", "gpt-p1", "gpt-p1-full", "agy-1", "wrong-page", "per-page-10".
+    // "partial", "gpt-p1", "gpt-p1-full", "agy-1", "wrong-page", "per-page-10",
+    // "failed-flag", and the BAD_ENTRY modes above.
     modes: { settings: "ok", stores: "ok", blogs: "ok", countries: "ok", categories: "ok" },
     // Countries and categories answer with this page size whatever the client
     // asks for, so the loops that assemble those lists run more than one page.
@@ -109,13 +119,19 @@ function createFakeApi(sizes) {
       let perPage = Number.isInteger(rawSize) && rawSize > 0 ? rawSize : 15;
       if (kind === "countries" || kind === "categories") perPage = Math.min(perPage, api.smallPageCap);
       if (mode === "per-page-10") perPage = 10;
-      const { listKey, metaKey } = KINDS[kind];
+      const { listKey, metaKey, itemKey } = KINDS[kind];
       let { list, meta } = api.page(kind, mode === "wrong-page" ? 1 : page, perPage);
       const total = api.data[kind].length;
       if (mode === "partial") list = list.slice(0, -1);
       if (mode === "gpt-p1") { list = []; meta = { last_page: 0, total }; }
       if (mode === "gpt-p1-full") { list = []; meta = { ...meta, last_page: 0 }; }
       if (mode === "agy-1") meta = { ...meta, last_page: 0 };
+      if (BAD_ENTRY[mode] && list.length) {
+        const [name, value] = BAD_ENTRY[mode];
+        const field = name === "key" ? itemKey : name;
+        // Only where the endpoint has that field (countries have no image).
+        if (field in list[0]) list = [{ ...list[0], [field]: value }, ...list.slice(1)];
+      }
       let body = kind === "countries" ? { status: "success" } : { success: true };
       if (mode === "failed-flag") {
         // A failure envelope sent as HTTP 200 with an empty, self-consistent list.
@@ -131,4 +147,4 @@ function createFakeApi(sizes) {
   return api;
 }
 
-module.exports = { SETTING_NAMES, KINDS, makeDataset, settingsBody, createFakeApi };
+module.exports = { SETTING_NAMES, KINDS, BAD_ENTRY, makeDataset, settingsBody, createFakeApi };

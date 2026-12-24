@@ -53,10 +53,14 @@ function run(args, env) {
 }
 const server = http.createServer((req, res) => {
   const result = api.respond(req.url, req.headers);
-  if (result.disconnect) return req.socket.destroy();
-  res.writeHead(result.status, result.status >= 300 && result.status < 400
-    ? { Location: "http://127.0.0.1:1/" } : { "Content-Type": "application/json" });
-  res.end(result.status === 204 ? undefined : result.body);
+  const answer = () => {
+    if (result.disconnect) return req.socket.destroy();
+    res.writeHead(result.status, result.status >= 300 && result.status < 400
+      ? { Location: "http://127.0.0.1:1/" } : { "Content-Type": "application/json" });
+    res.end(result.status === 204 ? undefined : result.body);
+  };
+  // api.delayMs keeps a read in flight long enough for other requests to arrive.
+  if (api.delayMs) setTimeout(answer, api.delayMs); else answer();
 });
 
 (async () => {
@@ -156,6 +160,14 @@ export async function GET() {
     for (const kind of kinds) assert.ok(api.calls[kind] > before[kind], "no refresh reached the API for " + kind);
     await sleep(400);
   };
+  // Wait until the API has seen no request at all for quietMs.
+  const quiet = async quietMs => {
+    let seen = api.requests.length, since = Date.now();
+    while (Date.now() - since < quietMs) {
+      await sleep(100);
+      if (api.requests.length !== seen) { seen = api.requests.length; since = Date.now(); }
+    }
+  };
 
   // 1. Nothing cached, API broken. A 200 with an unusable body is not retried by
   //    the settings client, so this stays fast.
@@ -167,14 +179,24 @@ export async function GET() {
     if (kinds.length) assertUnavailable(await get(route), "cold, lists down: " + route);
     else assertGolden(await get(route), name, "cold, lists down: " + route);
   }
-  for (const mode of ["disconnect", "bad-json", "gpt-p1", "agy-1", "partial", "failed-flag"]) {
+  for (const mode of ["disconnect", "bad-json", "gpt-p1", "agy-1", "partial", "failed-flag", "key-surrogate"]) {
     api.setLists(mode);
     for (const [route, , kinds] of routes) if (kinds.length) assertUnavailable(await get(route), "cold, " + mode + ": " + route);
   }
   console.log("PASS cold failures: uncached 503 with Retry-After on every route, never an empty 200");
 
   // 2. API healthy: the failures above were not cached, the output is main's XML.
+  //    Five routes print from page 1 of the stores list; arriving together on a
+  //    cold cache they share one API read (the settings are already cached).
   api.setAll("ok");
+  api.delayMs = 300;
+  const cold = { ...api.calls };
+  const together = ["/sitemap", "/sitemap/stores", "/sitemap/stores-images", "/sitemap/stores/1", "/sitemap/stores-images/1"];
+  for (const response of await Promise.all(together.map(get))) assert.equal(response.status, 200);
+  assert.equal(api.calls.stores, cold.stores + 1, "five concurrent cold requests must share one read of stores page 1");
+  assert.equal(api.calls.settings, cold.settings);
+  api.delayMs = 0;
+  console.log("PASS five concurrent cold requests for the same list page made one API read");
   for (const [route, name] of routes) assertGolden(await get(route), name, "first good read: " + route);
   const probeGood = await get("/probe");
   assert.equal(probeGood.status, 200);
@@ -190,18 +212,33 @@ export async function GET() {
   // 3. Every failure mode, each after an explicit invalidation of all sitemap tags.
   //    The first read after the invalidation starts the refresh; only a read made
   //    after that refresh has failed proves that the good copy survived it.
-  for (const mode of ["status:503", "disconnect", "bad-json", "empty-object", "gpt-p1", "gpt-p1-full", "agy-1", "partial", "wrong-page", "failed-flag", "status:302", "status:204"]) {
-    if (["status:503", "disconnect", "bad-json", "empty-object"].includes(mode)) api.setAll(mode);
+  //    In the first four modes the settings fail too. Their client retries a 5xx,
+  //    a dropped connection or unparseable JSON once, 3 s later (RETRY_DELAYS_MS in
+  //    src/lib/api-result.ts); a 200 with an unusable body is not retried. A list
+  //    read is never retried. So "no API request for 3.6 s" means no refresh and no
+  //    retry is still pending, both before the second round of reads and before the
+  //    next mode starts.
+  const logMark = logs.length;
+  for (const mode of ["status:503", "disconnect", "bad-json", "empty-object", "gpt-p1", "gpt-p1-full", "agy-1", "partial", "wrong-page", "failed-flag", "key-surrogate", "image-number", "status:302", "status:204"]) {
+    const retried = ["status:503", "disconnect", "bad-json"].includes(mode);
+    const settingsDown = retried || mode === "empty-object";
+    if (settingsDown) api.setAll(mode);
     else { api.modes.settings = "ok"; api.setLists(mode); }
     before = { ...api.calls };
     await invalidate();
     for (const [route, name] of routes) assertGolden(await get(route), name, mode + ", read that starts the refresh: " + route);
     await waitForCalls(before);
+    if (settingsDown) {
+      await quiet(retried ? 3600 : 600);
+      assert.ok(api.calls.settings >= before.settings + (retried ? 2 : 1), mode + ": the settings refresh did not run to its end");
+    }
     for (const [route, name] of routes) assertGolden(await get(route), name, mode + ", after the failed refresh: " + route);
+    if (retried) await quiet(3600);
     console.log("PASS last good sitemap kept after a failed refresh: " + mode);
   }
+  // Only what was logged during this phase counts: phase 1 logged failures too.
   for (const kind of Object.keys(KINDS))
-    assert.ok(logs.includes("[sitemap] " + kind + " refresh failed"), "failed refresh of " + kind + " was not logged");
+    assert.ok(logs.slice(logMark).includes("[sitemap] " + kind + " refresh failed"), "failed refresh of " + kind + " was not logged");
 
   // 4. Time-based expiry (1 s) with the API still failing.
   api.setAll("status:503");
