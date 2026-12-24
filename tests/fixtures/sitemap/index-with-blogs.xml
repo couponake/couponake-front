@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+  <?xml-stylesheet type="text/xsl" href="/sitemapXSL/sitemap.xsl"?>
+<!-- URLs count: 11 -->
+<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <sitemap>
+    <loc>https://couponake.com/sitemap/main.xml</loc>
+  </sitemap><sitemap>
+    <loc>https://couponake.com/sitemap/countries.xml</loc>
+  </sitemap><sitemap>
+    <loc>https://couponake.com/sitemap/categories.xml</loc>
+  </sitemap>
+  <sitemap>
+      <loc>https://couponake.com/sitemap/stores/1/</loc>
+    </sitemap><sitemap>
+      <loc>https://couponake.com/sitemap/stores/2/</loc>
+    </sitemap><sitemap>
+      <loc>https://couponake.com/sitemap/stores/3/</loc>
+    </sitemap>
+  <sitemap>
+      <loc>https://couponake.com/sitemap/stores-images/1/</loc>
+    </sitemap><sitemap>
+      <loc>https://couponake.com/sitemap/stores-images/2/</loc>
+    </sitemap><sitemap>
+      <loc>https://couponake.com/sitemap/stores-images/3/</loc>
+    </sitemap>
+  <sitemap>
+        <loc>https://couponake.com/sitemap/blogs/1/</loc>
+        </sitemap><sitemap>
+        <loc>https://couponake.com/sitemap/blogs/2/</loc>
+        </sitemap>
+</sitemapindex>
