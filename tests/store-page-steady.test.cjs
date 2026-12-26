@@ -446,6 +446,10 @@ function createFavoriteHarness() {
   const toastErrors = [];
   const toastSuccesses = [];
   const invalidatedKeys = [];
+  const cookieJar = new Map();
+  const cookieSetCalls = [];
+  let getSessionCalls = 0;
+  let getSessionImpl = async () => null;
   let getImpl = async () => ({ status: "success", data: { favorites: [] } });
   let postImpl = async () => ({ status: "success" });
 
@@ -472,6 +476,21 @@ function createFavoriteHarness() {
             return val;
           },
         },
+        "next-auth/react": {
+          getSession: async () => {
+            getSessionCalls += 1;
+            return getSessionImpl();
+          },
+        },
+        "js-cookie": {
+          default: {
+            set: (name, value, options) => {
+              cookieJar.set(name, value);
+              cookieSetCalls.push({ name, value, options });
+            },
+            get: (name) => cookieJar.get(name),
+          },
+        },
         "@/store": storeMod,
         "@heroui/button": { Button: ButtonStub },
         "lucide-react": { Heart: HeartStub },
@@ -479,11 +498,18 @@ function createFavoriteHarness() {
           default: {
             request: {
               get: async (endpoint) => {
-                getCalls.push({ endpoint });
+                getCalls.push({
+                  endpoint,
+                  cookieAtCall: cookieJar.get("access_token"),
+                });
                 return getImpl(endpoint);
               },
               post: async (endpoint, body) => {
-                postCalls.push({ endpoint, body });
+                postCalls.push({
+                  endpoint,
+                  body,
+                  cookieAtCall: cookieJar.get("access_token"),
+                });
                 return postImpl(endpoint, body);
               },
             },
@@ -543,6 +569,11 @@ function createFavoriteHarness() {
     toastErrors,
     toastSuccesses,
     invalidatedKeys,
+    cookieSetCalls,
+    getGetSessionCalls: () => getSessionCalls,
+    setGetSessionImpl: (fn) => {
+      getSessionImpl = fn;
+    },
     setGetImpl: (fn) => {
       getImpl = fn;
     },
@@ -1235,6 +1266,7 @@ test("error toasts in AddToFavoriteBtn, useStoresData, Blogs, Home/Blogs, and Ho
 
   for (const rel of [
     "src/components/StorePageComponents/AddToFavoriteBtn.tsx",
+    "src/components/Pages/Stores/index.tsx",
     "src/hooks/useStoresData.ts",
     "src/components/Pages/Blogs/index.tsx",
     "src/components/Pages/Home/Blogs.tsx",
@@ -1506,4 +1538,333 @@ test("ProfileLayout renders ask the profile API once, not on every render", asyn
   }
   client.clear();
   assert.equal(calls, 1);
+});
+
+test("AddToFavoriteBtn early press with a session sets token cookie, writes user to store, and completes toggle", async () => {
+  const {
+    arMessages,
+    storeMod,
+    getCalls,
+    postCalls,
+    toastErrors,
+    toastSuccesses,
+    cookieSetCalls,
+    getGetSessionCalls,
+    setGetSessionImpl,
+    setGetImpl,
+    mountInstance,
+    makeUser,
+  } = createFavoriteHarness();
+
+  storeMod.useStore.getState().setUser(null);
+  setGetSessionImpl(async () => ({
+    user: makeUser({ id: 7, token: "early-tok", favorites: null }),
+  }));
+  setGetImpl(async () => ({
+    status: "success",
+    data: { favorites: [] },
+  }));
+
+  const btn = mountInstance({ storeId: 42, isFavoriteInitially: false });
+  assert.equal(btn.render().isFavorite, false);
+
+  await btn.render().button.props.onPress();
+
+  assert.equal(getGetSessionCalls(), 1);
+  assert.equal(cookieSetCalls.length, 1);
+  assert.deepEqual(cookieSetCalls[0], {
+    name: "access_token",
+    value: "early-tok",
+    options: undefined,
+  });
+  assert.equal(getCalls.length, 1);
+  assert.equal(getCalls[0].endpoint, "profile/7");
+  assert.equal(
+    getCalls[0].cookieAtCall,
+    "early-tok",
+    "access token cookie must be set before the first API request",
+  );
+  assert.equal(postCalls.length, 1);
+  assert.equal(postCalls[0].endpoint, "stores/add-to-favorite");
+  assert.deepEqual({ ...postCalls[0].body }, { store_id: 42 });
+  assert.equal(postCalls[0].cookieAtCall, "early-tok");
+  assert.equal(toastErrors.length, 0);
+  assert.equal(toastSuccesses.at(-1), arMessages["Added to favorites"]);
+  assert.equal(storeMod.useStore.getState().user.id, 7);
+  assert.deepEqual(
+    Array.from(storeMod.useStore.getState().user.favorites, (f) =>
+      Number(f.store.id),
+    ),
+    [42],
+  );
+  assert.equal(btn.render().isFavorite, true);
+  assert.equal(btn.render().isLoading, false);
+});
+
+test("AddToFavoriteBtn early press uses store user if store was populated during getSession wait", async () => {
+  const {
+    storeMod,
+    getCalls,
+    postCalls,
+    cookieSetCalls,
+    setGetSessionImpl,
+    mountInstance,
+    makeUser,
+  } = createFavoriteHarness();
+
+  storeMod.useStore.getState().setUser(null);
+  let resolveSession;
+  setGetSessionImpl(
+    () =>
+      new Promise((resolve) => {
+        resolveSession = resolve;
+      }),
+  );
+
+  const btn = mountInstance({ storeId: 42, isFavoriteInitially: false });
+  const press = btn.render().button.props.onPress();
+
+  storeMod.useStore.getState().setUser(
+    makeUser({
+      id: 7,
+      name: "From Providers",
+      token: "providers-tok",
+      favorites: [{ id: 102, store: { id: 99 }, created_at: "2026-01-01" }],
+    }),
+  );
+  resolveSession({
+    user: makeUser({
+      id: 7,
+      name: "From Session",
+      token: "session-tok",
+      favorites: null,
+    }),
+  });
+  await press;
+
+  assert.equal(
+    getCalls.length,
+    0,
+    "must use store user's already-loaded favorites instead of overwriting store user",
+  );
+  assert.equal(cookieSetCalls.length, 0);
+  assert.equal(postCalls.length, 1);
+  assert.equal(postCalls[0].endpoint, "stores/add-to-favorite");
+  assert.equal(storeMod.useStore.getState().user.name, "From Providers");
+  assert.deepEqual(
+    Array.from(storeMod.useStore.getState().user.favorites, (f) =>
+      Number(f.store.id),
+    ),
+    [99, 42],
+  );
+});
+
+test("AddToFavoriteBtn early press keeps the user loaded during the wait when the session read returns nothing or fails", async () => {
+  for (const outcome of ["null", "throw"]) {
+    const { storeMod, postCalls, toastErrors, setGetSessionImpl, mountInstance, makeUser } =
+      createFavoriteHarness();
+    storeMod.useStore.getState().setUser(null);
+    setGetSessionImpl(async () => {
+      storeMod.useStore.getState().setUser(makeUser({ id: 7, favorites: [] }));
+      if (outcome === "throw") throw new Error("session endpoint failed");
+      return null;
+    });
+    const btn = mountInstance({ storeId: 42, isFavoriteInitially: false });
+    await btn.render().button.props.onPress();
+    assert.equal(toastErrors.length, 0, outcome);
+    assert.equal(postCalls.length, 1, outcome);
+    assert.equal(postCalls[0].endpoint, "stores/add-to-favorite");
+  }
+});
+
+test("AddToFavoriteBtn early press without a session (null, missing id, or thrown) shows login toast, sends nothing, and releases lock", async () => {
+  const {
+    arMessages,
+    storeMod,
+    getCalls,
+    postCalls,
+    toastErrors,
+    cookieSetCalls,
+    getGetSessionCalls,
+    setGetSessionImpl,
+    mountInstance,
+  } = createFavoriteHarness();
+
+  storeMod.useStore.getState().setUser(null);
+  const btn = mountInstance({ storeId: 42, isFavoriteInitially: false });
+
+  // Case 1: null session (anonymous visitor)
+  setGetSessionImpl(async () => null);
+  await btn.render().button.props.onPress();
+  assert.equal(toastErrors.length, 1);
+  assert.equal(toastErrors[0], arMessages.auth.please_login);
+  assert.equal(btn.render().isLoading, false);
+
+  // Case 2: session user without id
+  setGetSessionImpl(async () => ({ user: { email: "anon@example.test" } }));
+  await btn.render().button.props.onPress();
+  assert.equal(toastErrors.length, 2);
+  assert.equal(toastErrors[1], arMessages.auth.please_login);
+  assert.equal(btn.render().isLoading, false);
+
+  // Case 3: getSession throws
+  setGetSessionImpl(async () => {
+    throw new Error("session endpoint failed");
+  });
+  await btn.render().button.props.onPress();
+  assert.equal(toastErrors.length, 3);
+  assert.equal(toastErrors[2], arMessages.auth.please_login);
+  assert.equal(btn.render().isLoading, false);
+
+  assert.equal(getGetSessionCalls(), 3);
+  assert.equal(getCalls.length, 0);
+  assert.equal(postCalls.length, 0);
+  assert.equal(cookieSetCalls.length, 0);
+  assert.equal(storeMod.useStore.getState().user, null);
+});
+
+test("AddToFavoriteBtn lock and loading state cover the getSession wait and release after completion", async () => {
+  const {
+    storeMod,
+    getGetSessionCalls,
+    setGetSessionImpl,
+    mountInstance,
+  } = createFavoriteHarness();
+
+  storeMod.useStore.getState().setUser(null);
+  const pendingResolvers = [];
+  setGetSessionImpl(
+    () =>
+      new Promise((resolve) => {
+        pendingResolvers.push(resolve);
+      }),
+  );
+
+  const headerBtn = mountInstance({ storeId: 42, isFavoriteInitially: false });
+  const cardBtn = mountInstance({ storeId: 42, isFavoriteInitially: false });
+  const otherStoreBtn = mountInstance({
+    storeId: 99,
+    isFavoriteInitially: false,
+  });
+
+  const firstPress = headerBtn.render().button.props.onPress();
+  assert.equal(headerBtn.render().isLoading, true);
+  assert.equal(getGetSessionCalls(), 1);
+
+  // Second presses for the same store during session wait must do nothing
+  const dupSame = headerBtn.render().button.props.onPress();
+  const dupSibling = cardBtn.render().button.props.onPress();
+  assert.equal(getGetSessionCalls(), 1);
+
+  // Different store id is not blocked
+  const otherPress = otherStoreBtn.render().button.props.onPress();
+  assert.equal(getGetSessionCalls(), 2);
+
+  for (const resolve of pendingResolvers) resolve(null);
+  await Promise.all([firstPress, dupSame, dupSibling, otherPress]);
+
+  assert.equal(headerBtn.render().isLoading, false);
+  assert.equal(otherStoreBtn.render().isLoading, false);
+
+  // Lock was released so a subsequent press asks for the session again
+  setGetSessionImpl(async () => null);
+  await headerBtn.render().button.props.onPress();
+  assert.equal(getGetSessionCalls(), 3);
+  assert.equal(headerBtn.render().isLoading, false);
+});
+
+test("Stores page uses translated common.error_occurred toast on countriesError", () => {
+  const arMessages = JSON.parse(
+    fs.readFileSync(path.join(root, "messages/ar.json"), "utf8"),
+  );
+  const toastErrors = [];
+  const createElement = (type, props, ...children) => ({
+    type,
+    props: props || {},
+    children,
+  });
+  const react = {
+    default: { createElement, Fragment: "fragment" },
+    createElement,
+    Fragment: "fragment",
+    useState: (init) => [typeof init === "function" ? init() : init, () => {}],
+    useCallback: (fn) => fn,
+    useEffect: (fn) => {
+      try {
+        fn();
+      } catch {
+        // Ignore browser-only effects (window) in unit test
+      }
+    },
+  };
+
+  const Stores = loadTsModule("src/components/Pages/Stores/index.tsx", {
+    reactMock: react,
+    extraMocks: {
+      "@/components/StorePageComponents/AddToFavoriteBtn": { default: "button" },
+      "@/components/Empty": { default: "div" },
+      "@/components/ui/custom-toast": {
+        toast: { error: (msg) => toastErrors.push(msg) },
+      },
+      "@/components/ui/input": { Input: "input" },
+      "@/components/ui/skeleton": { Skeleton: "div" },
+      "@/hooks/useStoresData": {
+        useCategoriesData: () => ({
+          data: null,
+          isLoading: false,
+          isFetching: false,
+        }),
+        useStoresData: () => ({
+          useStoresQuery: () => ({
+            data: { stores: [], pagination: { current_page: 1, last_page: 1 } },
+            isLoading: false,
+            isFetching: false,
+            isError: false,
+            refetch: () => {},
+          }),
+        }),
+      },
+      "@/hooks/useCountriesData": {
+        useCountriesData: () => ({
+          data: [],
+          error: new Error("countries failed"),
+        }),
+      },
+      "@/lib/utils": { cn: (...parts) => parts.filter(Boolean).join(" ") },
+      "@heroui/autocomplete": {
+        Autocomplete: "div",
+        AutocompleteItem: "div",
+      },
+      "@heroui/button": { Button: "button" },
+      "@heroui/pagination": { Pagination: "nav" },
+      "lucide-react": { LayoutGrid: "svg", XIcon: "svg" },
+      "next-intl": {
+        useTranslations: () => (key) => resolveMessage(arMessages, key) ?? key,
+      },
+      "next/image": { default: "img" },
+      "next/link": { default: "a" },
+      "next/navigation": {
+        useSearchParams: () => new URLSearchParams(),
+      },
+      "./PageLinks": { default: "nav" },
+      "@/lib/stores-list": {
+        emptyStoreFilters: { search: "", category: "", country: "", page: 1 },
+        hasStoreFilters: () => false,
+        parseStoreFilters: () => ({
+          search: "",
+          category: "",
+          country: "",
+          page: 1,
+        }),
+        parseStorePage: () => 1,
+        storeFilterHref: () => "/stores/",
+      },
+      "react-intersection-observer": {
+        useInView: () => ({ ref: () => {}, inView: false }),
+      },
+    },
+  }).default;
+
+  Stores({ initialPage: 1 });
+  assert.deepEqual(toastErrors, [arMessages.common.error_occurred]);
 });

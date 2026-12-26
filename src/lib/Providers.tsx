@@ -8,9 +8,9 @@ import { User } from "@/types";
 import { HeroUIProvider } from "@heroui/system";
 import NextTopLoader from "nextjs-toploader";
 import { useRouter } from "next/navigation";
-import Cookies from "js-cookie";
 import QueryProvider from "./QueryProvider";
 import api from "@/lib/api";
+import { applySessionUser } from "@/lib/session-user";
 
 const Toaster = lazy(() => import("@/components/ui/custom-toast").then(mod => ({ default: mod.Toaster })));
 
@@ -49,19 +49,9 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
 
   useEffect(() => {
     if (session?.user && (session.user as User).email) {
-      // The session has no favorites and is re-read on every window focus: keep the
-      // list the profile already loaded for the same visitor.
-      const next = session.user as User;
-      const current = useStore.getState().user;
-      setUser(
-        current && Number(current.id) === Number(next.id)
-          ? { ...next, favorites: next.favorites ?? current.favorites }
-          : next,
-      );
-      localStorage.setItem("access_token", session?.user?.token);
-      Cookies.set("access_token", session?.user?.token);
+      applySessionUser(session.user as User);
     }
-  }, [session, setUser]);
+  }, [session]);
 
   useEffect(() => {
     if (user?.id) getUserProfile();

@@ -5,9 +5,11 @@ import { useTranslations } from "next-intl";
 import { useStore } from "@/store";
 import { Button } from "@heroui/button";
 import { Heart } from "lucide-react";
+import { getSession } from "next-auth/react";
 import api from "@/lib/api";
 import { getQueryClient } from "@/lib/get-query-client";
-import type { favoritesItem, StoreProps } from "@/types";
+import { applySessionUser } from "@/lib/session-user";
+import type { favoritesItem, StoreProps, User } from "@/types";
 
 type AddToFavoriteBtnProps = {
   storeId: number;
@@ -39,18 +41,32 @@ const AddToFavoriteBtn: React.FC<AddToFavoriteBtnProps> = ({
   const toggleFavorite = async () => {
     if (inFlightStoreIds.has(normalizedStoreId)) return;
 
-    const actingUser = useStore.getState().user;
-    if (!actingUser) {
-      toast.error(t("auth.please_login"));
-      return;
-    }
-
-    const actingUserId = actingUser.id;
     const wantsFavorite = !isFavorite;
 
     inFlightStoreIds.add(normalizedStoreId);
     setLoading(true);
     try {
+      let actingUser = useStore.getState().user;
+      if (!actingUser) {
+        let sessionUser: User | undefined;
+        try {
+          const session = await getSession();
+          sessionUser = session?.user as User | undefined;
+        } catch {
+          sessionUser = undefined;
+        }
+
+        // The page may have loaded the visitor while the session was being read.
+        actingUser = sessionUser?.id
+          ? applySessionUser(sessionUser, { onlyIfEmpty: true })
+          : useStore.getState().user;
+        if (!actingUser) {
+          toast.error(t("auth.please_login"));
+          return;
+        }
+      }
+
+      const actingUserId = actingUser.id;
       let favorites: favoritesItem[];
       if (Array.isArray(actingUser.favorites)) {
         favorites = actingUser.favorites;
