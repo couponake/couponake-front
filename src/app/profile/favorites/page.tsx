@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import React, { useEffect } from "react";
 import BlurFade from "@/components/ui/blur-fade";
 import AddToFavoriteBtn from "@/components/StorePageComponents/AddToFavoriteBtn";
 import { useStore } from "@/store";
@@ -32,6 +32,18 @@ const Favorites = () => {
     retry: 1,
     refetchOnWindowFocus: false,
   });
+
+  // The hearts read the shared list: give them the fresh one, in case the visitor
+  // changed favorites in another tab or device.
+  const freshFavorites =
+    status === "success" && !isFetching ? userProfile?.favorites : undefined;
+  useEffect(() => {
+    if (!Array.isArray(freshFavorites)) return;
+    const { user: latest, setUser } = useStore.getState();
+    if (latest && Number(latest.id) === Number(userProfile?.id)) {
+      setUser({ ...latest, favorites: freshFavorites });
+    }
+  }, [freshFavorites, userProfile?.id]);
 
   if (status === "pending" || isLoading || isFetching) {
     return (

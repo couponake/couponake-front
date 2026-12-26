@@ -22,22 +22,42 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
   const local = useLocale();
 
   const getUserProfile = async () => {
-    if (user?.id) {
-      try {
-        const data = await api.request.get(`profile/${user?.id}`);
-        setUser({
-          ...data.data,
-          token: user?.token,
-        });
-      } catch (error) {
-        console.error("Failed to fetch user profile:", error);
+    const requestedUserId = user?.id;
+    if (!requestedUserId) return;
+    try {
+      const data = await api.request.get(`profile/${requestedUserId}`);
+      if (
+        !data?.data ||
+        typeof data.data !== "object" ||
+        Array.isArray(data.data)
+      ) {
+        return;
       }
+      const latest = useStore.getState().user;
+      if (!latest || Number(latest.id) !== Number(requestedUserId)) {
+        return;
+      }
+      setUser({
+        ...data.data,
+        favorites: latest.favorites ?? data.data.favorites,
+        token: latest.token,
+      });
+    } catch (error) {
+      console.error("Failed to fetch user profile:", error);
     }
   };
 
   useEffect(() => {
     if (session?.user && (session.user as User).email) {
-      setUser(session?.user as User);
+      // The session has no favorites and is re-read on every window focus: keep the
+      // list the profile already loaded for the same visitor.
+      const next = session.user as User;
+      const current = useStore.getState().user;
+      setUser(
+        current && Number(current.id) === Number(next.id)
+          ? { ...next, favorites: next.favorites ?? current.favorites }
+          : next,
+      );
       localStorage.setItem("access_token", session?.user?.token);
       Cookies.set("access_token", session?.user?.token);
     }

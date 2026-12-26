@@ -140,6 +140,15 @@ class ApiClient {
         ...config,
       });
 
+      if (response.status >= 500 || response.status === 429) {
+        const error = new Error(
+          `API GET ${endpoint} failed with status ${response.status}`,
+        ) as Error & { status?: number; endpoint?: string };
+        error.status = response.status;
+        error.endpoint = endpoint;
+        throw error;
+      }
+
       if (response.status === 400 || response.status === 404) {
         return response.data;
       }

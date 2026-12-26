@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useTranslations } from 'next-intl';
 import { HeaderCategory, paginationProps } from '@/types';
 import { useStore } from '@/store';
 import { toast } from '@/components/ui/custom-toast';
@@ -24,6 +25,7 @@ interface StoresQueryParams {
 
 export const useStoresData = () => {
   const { user } = useStore((store) => store);
+  const t = useTranslations();
 
   const fetchStores = async ({ page = 1, search = '', category = null, country = null }: StoresQueryParams) => {
     try {
@@ -42,7 +44,7 @@ export const useStoresData = () => {
       );
       return validateStoresPage(response, page);
     } catch (error) {
-      toast.error('Failed to fetch stores. Please try again.');
+      toast.error(t('Failed to fetch stores'));
       throw error;
     }
   };
@@ -58,6 +60,8 @@ export const useStoresData = () => {
 };
 
 export const useCategoriesData = (page = 1) => {
+  const t = useTranslations();
+
   const fetchCategories = async (pageNumber = 1) => {
     try {
       const { data } = await MyAxios.get('home/categories-data', {
@@ -66,7 +70,7 @@ export const useCategoriesData = (page = 1) => {
 
       return data as CategoriesResponse;
     } catch (error) {
-      toast.error('Failed to fetch categories. Please try again.');
+      toast.error(t('Failed to fetch categories'));
       throw error;
     }
   };

@@ -377,5 +377,9 @@
   "redirecting": "Redirecting...",
   "redirected": "Redirected successfully",
   "second": "seconds",
-  "noCountriesFound": "No countries found matching your search."
+  "noCountriesFound": "No countries found matching your search.",
+  "Failed to fetch stores": "Failed to load stores. Please try again.",
+  "Failed to fetch categories": "Failed to load categories. Please try again.",
+  "Failed to load blogs": "Failed to load blogs. Please try again.",
+  "Failed to load infos": "Failed to load information. Please try again."
 }

@@ -10,14 +10,13 @@ interface HeaderProps {
   store_slug: string
   store_image: string
   store_title: string
-  isMobile: boolean
   store_rate: string
   store_voters: number
   store_isInFavorites: boolean
   t: any
 }
 
-function StoreHeader({ store_id, store_slug, store_image, store_title, isMobile, store_rate, store_voters, store_isInFavorites, t }: HeaderProps) {
+function StoreHeader({ store_id, store_slug, store_image, store_title, store_rate, store_voters, store_isInFavorites, t }: HeaderProps) {
   return (
     <header className="w-full">
       <div className="bg-gradient-to-r from-main-700 to-main-600 shadow-lg">
@@ -29,10 +28,10 @@ function StoreHeader({ store_id, store_slug, store_image, store_title, isMobile,
                   src={store_image ? encodeURI(store_image) : "noPreview.webp"}
                   alt={store_title}
                   title={store_title}
-                  width={!isMobile ? 106 : 71}
-                  height={!isMobile ? 60 : 40}
+                  width={106}
+                  height={60}
                   priority
-                  className="rounded-lg shadow-md object-cover"
+                  className="w-[71px] h-[40px] min-[660px]:w-[106px] min-[660px]:h-[60px] rounded-lg shadow-md object-cover"
                 />
               </div>
             )}
@@ -42,8 +41,8 @@ function StoreHeader({ store_id, store_slug, store_image, store_title, isMobile,
                   {store_title}
                 </h1>
                 {/* Rating shown only when real visitors have voted (no default "1/5 (1 vote)"). */}
-                {!isMobile && Number(store_voters) > 0 && (
-                  <div className="w-fit flex items-center gap-2">
+                {Number(store_voters) > 0 && (
+                  <div className="hidden min-[660px]:flex w-fit items-center gap-2">
                     <StarIcon className="text-yellow-400 fill-yellow-400 w-5 h-5" />
                     <span className="text-white font-medium">
                       {Number(store_rate).toFixed(1)}
@@ -55,19 +54,17 @@ function StoreHeader({ store_id, store_slug, store_image, store_title, isMobile,
                   </div>
                 )}
               </div>
-              {!isMobile && (
-                <div className="w-fit flex flex-wrap items-center justify-center gap-2 bg-green-500/0">
-                  <RateThisComponent
-                    title={`${t("Rate")} ${store_title ?? ""}`}
-                    route={`stores/${store_slug}/review`}
-                    data={{ store_id: store_id ?? 0 }}
-                  />
-                  <AddToFavoriteBtn
-                    isFavoriteInitially={store_isInFavorites}
-                    storeId={store_id ?? 0}
-                  />
-                </div>
-              )}
+              <div className="hidden min-[660px]:flex w-fit flex-wrap items-center justify-center gap-2 bg-green-500/0">
+                <RateThisComponent
+                  title={`${t("Rate")} ${store_title ?? ""}`}
+                  route={`stores/${store_slug}/review`}
+                  data={{ store_id: store_id ?? 0 }}
+                />
+                <AddToFavoriteBtn
+                  isFavoriteInitially={store_isInFavorites}
+                  storeId={store_id ?? 0}
+                />
+              </div>
             </div>
           </div>
         </div>

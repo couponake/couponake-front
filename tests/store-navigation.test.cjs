@@ -584,7 +584,6 @@ test("ShowStore keeps rendering store page when data exists despite isError, and
         "@/components/StorePageComponents/StoreRatingCard": { default: "div" },
         "@/components/StorePageComponents/StoreSidePart": { default: "div" },
         "@/components/ui/skeleton": { Skeleton: "div" },
-        "@/hooks/useDetectMobile": { default: () => false },
         "@/hooks/useStoreData": {
           useStoreData: () => queryResult,
         },
