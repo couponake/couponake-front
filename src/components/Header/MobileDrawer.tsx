@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React from "react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import UserDropDown from "../HomePageComponents/UserDropDown";
@@ -14,6 +14,7 @@ import {
 } from "@heroui/drawer";
 import { cn } from "@/lib/utils";
 import { usePathname } from "next/navigation";
+import { usePathnameOpenState } from "@/hooks/usePathnameOpenState";
 
 const MobileDrawer = ({
   websiteLogo,
@@ -22,9 +23,9 @@ const MobileDrawer = ({
 }) => {
   const t = useTranslations();
   const local = useLocale();
-  const [openMobileNav, setOpenMobileNav] = useState(false);
-  const { user } = useStore((store) => store);
   const pathname = usePathname();
+  const [openMobileNav, setOpenMobileNav] = usePathnameOpenState(pathname);
+  const { user } = useStore((store) => store);
   return (
     <>
       <button

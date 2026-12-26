@@ -12,7 +12,9 @@ import { Spinner } from '@heroui/spinner';
 import { Switch } from '@heroui/switch';
 import { BellIcon } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import { usePathname } from 'next/navigation';
 import { useState } from 'react';
+import { usePathnameOpenState } from '@/hooks/usePathnameOpenState';
 
 export default function UserNotifications({
   notifications,
@@ -20,6 +22,8 @@ export default function UserNotifications({
   notifications: NotificationProps[] | null | undefined;
 }) {
   const t = useTranslations();
+  const pathname = usePathname();
+  const [isOpen, setIsOpen] = usePathnameOpenState(pathname);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const { user } = useStore((store) => store);
@@ -84,7 +88,7 @@ export default function UserNotifications({
   //     }
   // };
   return (
-    <Popover>
+    <Popover isOpen={isOpen} onOpenChange={setIsOpen}>
       <Badge
         content={userNotifications?.length}
         isOneChar

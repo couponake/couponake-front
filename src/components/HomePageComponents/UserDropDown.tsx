@@ -14,6 +14,8 @@ import { useStore } from "@/store";
 import { Button } from "@heroui/button";
 import { Avatar } from "@heroui/avatar";
 import { logout } from "@/lib/utils";
+import { usePathname } from "next/navigation";
+import { usePathnameOpenState } from "@/hooks/usePathnameOpenState";
 
 const NoPrefetchLink = React.forwardRef<
   HTMLAnchorElement,
@@ -25,9 +27,13 @@ const NoPrefetchLink = React.forwardRef<
 const UserDropDown = () => {
   const { user } = useStore((store) => store);
   const t = useTranslations();
+  const pathname = usePathname();
+  const [isOpen, setIsOpen] = usePathnameOpenState(pathname);
 
   return (
     <Dropdown
+      isOpen={isOpen}
+      onOpenChange={setIsOpen}
       showArrow
       radius="sm"
       classNames={{
