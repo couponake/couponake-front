@@ -10,7 +10,7 @@ import {
 import { toast } from '@/components/ui/custom-toast';
 import { cn } from '@/lib/utils';
 import { BannerItem } from '@/types';
-import { useCopyToClipboard } from '@uidotdev/usehooks';
+import { copyCode, openDestination } from '@/lib/copy-and-open';
 import Autoplay from 'embla-carousel-autoplay';
 import { useLocale, useTranslations } from 'next-intl';
 import React, { useEffect, useState } from 'react';
@@ -50,7 +50,6 @@ const Hero = ({
   /** Home page: the first slide is the LCP image — eager + fetchpriority=high, rendered on the server. */
   lcp?: boolean;
 }) => {
-  const [, copyToClipboard] = useCopyToClipboard();
   const t = useTranslations();
   const locale = useLocale();
   const [api, setApi] = useState<CarouselApi>();
@@ -98,35 +97,39 @@ const Hero = ({
     return null;
   }
 
-  const handleBannerClick = (banner: BannerItem) => {
-    if (storeName) {
-      if (typeof window !== 'undefined' && (window as any).gtag) {
-        (window as any).gtag("event", `${storeName}_banner_click`, {
-          banner_id: banner?.id,
-          banner_title: banner?.title,
-          banner_location: banner?.location
-        });
+  const handleBannerClick = (banner: BannerItem, near?: Element | null) => {
+    if (banner?.code) {
+      copyCode(banner.code, near, () => {
+        toast.success(
+          t("Coupon copied successfully and will be redirected to the store"),
+        );
+      });
+    }
+
+    try {
+      if (storeName) {
+        if (typeof window !== 'undefined' && (window as any).gtag) {
+          (window as any).gtag("event", `${storeName}_banner_click`, {
+            banner_id: banner?.id,
+            banner_title: banner?.title,
+            banner_location: banner?.location
+          });
+        }
+      } else {
+        if (typeof window !== 'undefined' && (window as any).gtag) {
+          (window as any).gtag("event", "banner_click", {
+            banner_id: banner?.id,
+            banner_title: banner?.title,
+          });
+        }
       }
-    } else {
-      if (typeof window !== 'undefined' && (window as any).gtag) {
-        (window as any).gtag("event", "banner_click", {
-          banner_id: banner?.id,
-          banner_title: banner?.title,
-        });
-      }
+    } catch {
+      // Ignore analytics errors so store navigation still runs
     }
 
     if (banner?.code) {
-      toast.success(t("Coupon copied successfully and will be redirected to the store"));
-      copyToClipboard(banner?.code);
-      if (typeof window !== "undefined") {
-        setTimeout(() => {
-          const link = document.createElement("a");
-          link.href = banner?.url;
-          link.target = "_blank";
-          link.rel = "nofollow";
-          link.click();
-        }, 2000);
+      if (banner?.url) {
+        openDestination({ href: banner.url, target: "_blank" });
       }
     }
   }
@@ -167,7 +170,7 @@ const Hero = ({
                         title={banner?.title}
                         className="w-full"
                         aria-label={banner?.title}
-                        onClick={() => handleBannerClick(banner)}
+                        onClick={(event) => handleBannerClick(banner, event?.currentTarget)}
                       >
                         <div className="w-full h-fit">
                           <div className="w-full h-fit rounded-lg">
@@ -217,7 +220,7 @@ const Hero = ({
                         className="w-full"
                         title={banner?.title}
                         aria-label={banner?.title}
-                        onClick={() => handleBannerClick(banner)}
+                        onClick={(event) => handleBannerClick(banner, event?.currentTarget)}
                       >
                         {isYouTubeUrl(banner.video) ? (
                           <iframe

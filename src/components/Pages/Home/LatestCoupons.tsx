@@ -3,7 +3,7 @@ import "@/styles/ticketCouponStyle.css";
 import Empty from "@/components/Empty";
 import { LatestCouponsType } from "@/types";
 import { Spinner } from "@heroui/spinner";
-import { useCopyToClipboard } from "@uidotdev/usehooks";
+import { copyCode, openDestination } from "@/lib/copy-and-open";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import api from "@/lib/api";
@@ -18,30 +18,35 @@ const fetchLatestCoupons = async () => {
 function LatestCoupons() {
   const t = useTranslations();
   const locale = useLocale();
-  const [, copyToClipboard] = useCopyToClipboard();
 
   const { data: latest_coupons, isLoading } = useQuery({
     queryKey: ["latestCoupons"],
     queryFn: fetchLatestCoupons,
   });
 
-  const handelCopyCoupon = (coupon: LatestCouponsType) => {
-    copyToClipboard(coupon?.code);
-    toast.success(t("Coupon copied successfully"));
-    if (typeof window !== "undefined" && (window as any).gtag) {
-      (window as any).gtag("event", "best_coupons_click", {
-        coupon_id: coupon?.id,
-        coupon_title: coupon?.title,
-        coupon_store_id: coupon?.store_id,
+  const handelCopyCoupon = (
+    coupon: LatestCouponsType,
+    near?: Element | null,
+  ) => {
+    if (coupon?.code) {
+      copyCode(coupon.code, near, () => {
+        toast.success(t("Coupon copied successfully"));
       });
     }
-    setTimeout(() => {
-      const link = document.createElement("a");
-      link.href = coupon?.url;
-      link.target = "_blank";
-      link.rel = "nofollow";
-      link.click();
-    }, 1200);
+    try {
+      if (typeof window !== "undefined" && (window as any).gtag) {
+        (window as any).gtag("event", "best_coupons_click", {
+          coupon_id: coupon?.id,
+          coupon_title: coupon?.title,
+          coupon_store_id: coupon?.store_id,
+        });
+      }
+    } catch {
+      // Ignore analytics errors so store navigation still runs
+    }
+    if (coupon?.url) {
+      openDestination({ href: coupon.url, target: "_blank" });
+    }
   };
 
   if (isLoading) {
@@ -110,7 +115,9 @@ function LatestCoupons() {
                                 ? "border-r-1 border-dashed border-main-500"
                                 : "border-l-1 border-dashed border-main-500")
                             }
-                            onClick={() => handelCopyCoupon(coupon)}
+                            onClick={(event) =>
+                              handelCopyCoupon(coupon, event?.currentTarget)
+                            }
                           >
                             {t("Copy Coupon")}
                           </div>
@@ -123,7 +130,9 @@ function LatestCoupons() {
                         >
                           <div
                             className="w-full h-full px-1 bg-main-500 hover:bg-main-500/60 text-white flex items-center justify-center text-xs text-center cursor-pointer"
-                            onClick={() => handelCopyCoupon(coupon)}
+                            onClick={(event) =>
+                              handelCopyCoupon(coupon, event?.currentTarget)
+                            }
                           >
                             {t("Get Coupon")}
                           </div>
