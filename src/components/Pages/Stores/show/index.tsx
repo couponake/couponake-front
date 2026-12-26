@@ -80,17 +80,17 @@ const ShowStore = ({ slug }: { slug: string }) => {
   }
 
   // Show error state
-  if (isError) {
+  if (isError && !store) {
     return (
       <div className="container pt-6 md:pt-10 lg:pt-10 pb-5 text-center">
         <h2 className="text-2xl font-bold text-red-600 mb-4">
-          {"Error Loading Store"}
+          {t("Error Loading Store")}
         </h2>
         <p className="text-gray-700 mb-4">
-          {"We couldn't load the store information. Please try again later."}
+          {t("We could not load the store information")}
         </p>
-        <Button color="primary" as={Link} href="/stores/">
-          {"Browse All Stores"}
+        <Button color="primary" as={Link} href="/stores/" prefetch={false}>
+          {t("Browse All Stores")}
         </Button>
       </div>
     );
@@ -108,7 +108,7 @@ const ShowStore = ({ slug }: { slug: string }) => {
             "The store you are looking for does not exist or has been removed",
           )}
         </p>
-        <Button color="primary" as={Link} href="/stores/">
+        <Button color="primary" as={Link} href="/stores/" prefetch={false}>
           {t("Browse All Stores")}
         </Button>
       </div>
@@ -122,7 +122,7 @@ const ShowStore = ({ slug }: { slug: string }) => {
   return (
     <div id="show store" className="relative">
       <ScrollTracker event_name={`${store?.slug}_page_depth`} />
-      <ShowCouponDetails storeName={store?.store_name} />
+      <ShowCouponDetails storeName={store?.store_name} storeId={store?.id} />
       <FollowStore links={store?.social_links} storeName={store?.slug} />
       <StoreHeader
         store_id={store.id as number}

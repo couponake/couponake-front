@@ -16,6 +16,7 @@ export default function AdsItem({ item }: { item: AdItem }) {
 
   return (
     <Link
+      prefetch={false}
       target="_blank"
       href={item?.url === null ? "" : item?.url}
       rel='nofollow noopener noreferrer'

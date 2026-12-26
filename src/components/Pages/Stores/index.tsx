@@ -304,7 +304,7 @@ const Stores = ({ initialPage = 1 }: { initialPage?: number }) => {
                 </div>
               )}
           </div>
-          {isError && <div role="alert" className="p-4 text-center">
+          {isError && !storesData && <div role="alert" className="p-4 text-center">
             <p>تعذر تحميل المتاجر. حاول مرة أخرى.</p>
             <button type="button" onClick={() => refetch()} className="mt-2 underline">إعادة المحاولة</button>
           </div>}

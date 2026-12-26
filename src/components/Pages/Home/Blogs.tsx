@@ -118,7 +118,7 @@ const Blogs = () => {
     );
   }
 
-  if (isError) {
+  if (isError && !(blogsData?.blogs?.data?.length > 0)) {
     return (
       <section className="container pb-16">
         <div className="text-center text-red-500">

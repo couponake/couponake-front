@@ -1,4 +1,5 @@
 "use client";
+import React from "react";
 import {
   Dropdown,
   DropdownTrigger,
@@ -13,6 +14,13 @@ import { useStore } from "@/store";
 import { Button } from "@heroui/button";
 import { Avatar } from "@heroui/avatar";
 import { logout } from "@/lib/utils";
+
+const NoPrefetchLink = React.forwardRef<
+  HTMLAnchorElement,
+  React.ComponentProps<typeof Link>
+>(function NoPrefetchLink(props, ref) {
+  return <Link ref={ref} {...props} prefetch={false} />;
+});
 
 const UserDropDown = () => {
   const { user } = useStore((store) => store);
@@ -66,7 +74,7 @@ const UserDropDown = () => {
           <DropdownItem
             key="user_profile"
             href="/profile"
-            as={Link}
+            as={NoPrefetchLink}
             className="py-2.5"
             endContent={<UserIcon className="size-5" />}
           >
@@ -84,7 +92,7 @@ const UserDropDown = () => {
           <DropdownItem
             key="favorites"
             href="/profile/favorites"
-            as={Link}
+            as={NoPrefetchLink}
             className="py-2.5"
             endContent={<HeartIcon className="size-5" />}
           >

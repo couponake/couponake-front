@@ -57,6 +57,7 @@ export default function BlogCard({ blog }: BlogCardProps) {
 
   return (
     <Link
+      prefetch={false}
       target="_self"
       href={`/${blog?.slug}`}
       onClick={() => {

@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   CopyIcon,
   BadgePercent,
@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { secureHtmlLinks } from "@/lib/htmlUtils";
 import { useTranslations, useLocale } from "next-intl";
+import { usePathname } from "next/navigation";
 import { useStore } from "@/store";
 import { copyCode, openDestination } from "@/lib/copy-and-open";
 import { cn, useCoupon } from "@/lib/utils";
@@ -24,20 +25,47 @@ import { Button } from "@heroui/button";
 
 interface Props {
   storeName?: string;
+  storeId?: number | string | null;
 }
 
-const ShowCouponDetails = ({ storeName }: Props) => {
+const ShowCouponDetails = ({ storeName, storeId }: Props) => {
   const t = useTranslations();
   const local = useLocale();
+  const pathname = usePathname();
   const { selectedCoupon: coupon, setSelectedCoupon } = useStore(
     (store) => store,
   );
   const [isCouponCopied, setIsCouponCopied] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      setSelectedCoupon(null);
+    };
+  }, [pathname, setSelectedCoupon]);
+
   const toggleIsOpen = () => {
     setSelectedCoupon(null);
   };
-  if (!coupon) return null;
+
+  const hasStoreId =
+    storeId !== undefined &&
+    storeId !== null &&
+    String(storeId).trim() !== "" &&
+    !Number.isNaN(Number(storeId));
+  const hasCouponStoreId =
+    coupon?.store_id !== undefined &&
+    coupon?.store_id !== null &&
+    String(coupon.store_id).trim() !== "" &&
+    !Number.isNaN(Number(coupon.store_id));
+
+  if (
+    !coupon ||
+    (hasStoreId &&
+      hasCouponStoreId &&
+      Number(storeId) !== Number(coupon.store_id))
+  ) {
+    return null;
+  }
 
   const handleCopyCoupon = (event?: React.MouseEvent<HTMLButtonElement>) => {
     if (coupon?.code) {

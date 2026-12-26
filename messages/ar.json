@@ -305,6 +305,8 @@
   "Description": "وصف",
   "Title": "عنوان",
   "Code": "الكود",
+  "Error Loading Store": "خطأ في تحميل المتجر",
+  "We could not load the store information": "تعذر تحميل معلومات المتجر. يرجى المحاولة مرة أخرى لاحقًا.",
   "Store Not Found": "لم يتم العثور على المتجر",
   "The store you are looking for does not exist or has been removed": "المتجر الذي تبحث عنه غير موجود أو تمت إزالته",
   "Browse All Stores": "تصفح جميع المتاجر",

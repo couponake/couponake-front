@@ -126,6 +126,7 @@ const MobileDrawer = ({
                         {t("common.categories")}
                       </Link>
                       <Link
+                        prefetch={false}
                         target="_self"
                         href="/stores/"
                         onClick={onClose}
@@ -138,6 +139,7 @@ const MobileDrawer = ({
                         {t("common.stores")}
                       </Link>
                       <Link
+                        prefetch={false}
                         target="_self"
                         href="/blog/"
                         aria-label="blog"
@@ -151,6 +153,7 @@ const MobileDrawer = ({
                       </Link>
 
                       <Link
+                        prefetch={false}
                         target="_self"
                         href="/all_countries/"
                         aria-label="all_countries"

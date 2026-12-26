@@ -14,6 +14,7 @@ const Navigation = () => {
   return (
     <nav className="mb-8 mt-4">
       <Link
+        prefetch={false}
         href="/profile"
         className={cn(
           "rounded-e-xl mb-2 ms-2 flex h-12 items-center py-3.5 ps-3 text-neutral-900 hover:border-s-4 hover:border-main-600 hover:bg-white hover:text-main-600",
@@ -26,6 +27,7 @@ const Navigation = () => {
         <div className="text-base font-medium ms-3">{t("Account Details")}</div>
       </Link>
       <Link
+        prefetch={false}
         className={cn(
           "rounded-e-xl mb-2 ms-2 flex h-12 items-center py-3.5 ps-3 text-neutral-900 hover:border-s-4 hover:border-main-600 hover:bg-white hover:text-main-600",
           activeTab === "favorites" &&

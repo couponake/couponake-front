@@ -629,6 +629,9 @@ test("ShowCouponDetails, LatestCoupons, and Hero call window.open synchronously 
           useTranslations: () => (k) => k,
           useLocale: () => "ar",
         },
+        "next/navigation": {
+          usePathname: () => "/store/noon/",
+        },
         "@/store": {
           useStore: (selector) =>
             selector({

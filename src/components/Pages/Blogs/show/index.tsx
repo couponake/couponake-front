@@ -276,6 +276,7 @@ const ShowBlog = ({ blog }: { blog: Blog }) => {
                   </Button>
                 ) : (
                   <Link
+                    prefetch={false}
                     target="_blank"
                     href={`/auth/login?redirect=/${blog?.slug}`}
                     className="block"

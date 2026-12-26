@@ -119,7 +119,7 @@ const Infos = () => {
     );
   }
 
-  if (isError) {
+  if (isError && !(infosData?.data?.length > 0)) {
     return (
       <section className="container pb-16">
         <div className="text-center text-red-500">
