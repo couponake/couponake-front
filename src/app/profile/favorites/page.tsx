@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { secureHtmlLinks } from "@/lib/htmlUtils";
 import { useQuery } from "@tanstack/react-query";
 import api from "@/lib/api";
-import { User } from "@/types";
+import type { favoritesItem, User } from "@/types";
 
 const Favorites = () => {
   const { user } = useStore((store) => store);
@@ -40,9 +40,17 @@ const Favorites = () => {
   useEffect(() => {
     if (!Array.isArray(freshFavorites)) return;
     const { user: latest, setUser } = useStore.getState();
-    if (latest && Number(latest.id) === Number(userProfile?.id)) {
-      setUser({ ...latest, favorites: freshFavorites });
+    if (!latest || Number(latest.id) !== Number(userProfile?.id)) return;
+    // The same stores again is no change: writing it would only re-render the profile.
+    const ids = (list: favoritesItem[]) =>
+      list.map((item) => Number(item?.store?.id)).join();
+    if (
+      Array.isArray(latest.favorites) &&
+      ids(latest.favorites) === ids(freshFavorites)
+    ) {
+      return;
     }
+    setUser({ ...latest, favorites: freshFavorites });
   }, [freshFavorites, userProfile?.id]);
 
   if (status === "pending" || isLoading || isFetching) {

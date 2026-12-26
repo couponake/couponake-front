@@ -1462,6 +1462,12 @@ test("the favorites page hands its fresh list to the hearts, but never a list be
   assert.equal(user.favorites, list);
   assert.equal(user.name, "n");
 
+  // The API answers the same stores with other counters: no write, or the profile re-renders and asks again forever
+  const before = user;
+  query = { ...query, data: { id: 7, favorites: [{ id: 1, store: { id: 3, slug: "a", used: 9 } }] } };
+  page.default();
+  assert.equal(user, before);
+
   // A failed refetch keeps the old rows on screen: they must not undo a change that succeeded
   user = { id: 7, name: "n", favorites: [] };
   query = { ...query, status: "error" };
@@ -1472,4 +1478,32 @@ test("the favorites page hands its fresh list to the hearts, but never a list be
   user = { id: 8, favorites: [] };
   page.default();
   assert.deepEqual(user.favorites, []);
+});
+
+test("ProfileLayout renders ask the profile API once, not on every render", async () => {
+  let calls = 0;
+  const client = new QueryClient();
+  const createElement = (type, props, ...children) => ({ type, props, children });
+  const shell = loadTsModule("src/app/profile/layout.tsx", {
+    reactMock: {
+      default: { createElement, Fragment: "fragment" },
+      createElement,
+      Fragment: "fragment",
+    },
+    extraMocks: {
+      "next-intl": { useTranslations: () => (k) => k, useLocale: () => "ar" },
+      "@/store": { useStore: (select) => select({ user: { id: 7, name: "n" } }) },
+      "../../lib/get-query-client": { getQueryClient: () => client },
+      "@/lib/get-query-client": { getQueryClient: () => client },
+      "@/lib/api": { default: { request: { get: async () => { calls += 1; return { data: { id: 7 } }; } } } },
+      "@heroui/avatar": { Avatar: "img" },
+      "@/components/Pages/Profile/Navigation": { default: "nav" },
+    },
+  });
+  for (let i = 0; i < 3; i += 1) {
+    shell.default({ children: null });
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  client.clear();
+  assert.equal(calls, 1);
 });

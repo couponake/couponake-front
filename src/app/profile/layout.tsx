@@ -20,6 +20,8 @@ const ProfileLayout = ({ children }: { children: React.ReactNode }) => {
         const data = await api.request.get(`profile/${user?.id}`);
         return data.data;
       },
+      // This runs on every render: without it each render asks the API again.
+      staleTime: 5 * 60 * 1000,
     });
   }
 
