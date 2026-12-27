@@ -124,9 +124,12 @@ const AuthPage = () => {
       <div className="text-center">
         <p className="text-body-5 font-light text-neutral-600">
           {t("auth.dont_have_account")}{" "}
-          <Link 
-          target="_self" 
-          href="/auth/" className="font-bold underline">
+          <Link
+            prefetch={false}
+            target="_self"
+            href="/auth/"
+            className="font-bold underline"
+          >
             {t("auth.register")}
           </Link>
         </p>

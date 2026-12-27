@@ -132,8 +132,8 @@ const Stores = ({ initialPage = 1 }: { initialPage?: number }) => {
 
   // React Query shares the public list and preserves previous data on failure.
   useEffect(() => {
-    if (countriesError) toast.error("Failed to fetch countries. Please try again.");
-  }, [countriesError]);
+    if (countriesError) toast.error(t("common.error_occurred"));
+  }, [countriesError, t]);
 
   // Effect for loading more categories when scrolling
   useEffect(() => {
@@ -304,7 +304,7 @@ const Stores = ({ initialPage = 1 }: { initialPage?: number }) => {
                 </div>
               )}
           </div>
-          {isError && <div role="alert" className="p-4 text-center">
+          {isError && !storesData && <div role="alert" className="p-4 text-center">
             <p>تعذر تحميل المتاجر. حاول مرة أخرى.</p>
             <button type="button" onClick={() => refetch()} className="mt-2 underline">إعادة المحاولة</button>
           </div>}

@@ -8,6 +8,7 @@ import Empty from "@/components/Empty";
 import api from "@/lib/api";
 import { toast } from "@/components/ui/custom-toast";
 import { Spinner } from "@heroui/spinner";
+import { useTranslations } from "next-intl";
 import ScrollTracker from "@/services/ScrollPageAnalytics";
 
 export default function BlogsList({
@@ -17,6 +18,7 @@ export default function BlogsList({
   blogs: Blog[] | null;
   pagination: paginationProps;
 }) {
+  const t = useTranslations();
   // The server passes page 1; render it immediately (HTML carries the post
   // links for crawlers) and only fetch when nothing was provided.
   const hasInitial = Array.isArray(blogs) && blogs.length > 0;
@@ -42,7 +44,7 @@ export default function BlogsList({
       // Scroll to top smoothly
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
-      toast.error("Failed to fetch infos. Please try again.");
+      toast.error(t("Failed to load blogs"));
     } finally {
       setLoading(false);
     }

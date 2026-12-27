@@ -41,6 +41,7 @@ const ShowCategory = ({ category }: { category: CategoryItem }) => {
                   className="bg-white rounded-lg shadow-md hover:shadow-lg transition-all duration-300 overflow-hidden border border-gray-100"
                 >
                   <Link
+                    prefetch={false}
                     target="_self"
                     href={`/store/${store?.slug}/`}
                     className="p-6 flex flex-col items-center"

@@ -305,6 +305,8 @@
   "Description": "وصف",
   "Title": "عنوان",
   "Code": "الكود",
+  "Error Loading Store": "خطأ في تحميل المتجر",
+  "We could not load the store information": "تعذر تحميل معلومات المتجر. يرجى المحاولة مرة أخرى لاحقًا.",
   "Store Not Found": "لم يتم العثور على المتجر",
   "The store you are looking for does not exist or has been removed": "المتجر الذي تبحث عنه غير موجود أو تمت إزالته",
   "Browse All Stores": "تصفح جميع المتاجر",
@@ -358,5 +360,9 @@
   "redirecting": "جاري إعادة توجيهك",
   "redirected": "تم التوجيه بنجاح",
   "second": "ثانية",
-  "noCountriesFound": "لم يتم العثور على دول تطابق البحث."
+  "noCountriesFound": "لم يتم العثور على دول تطابق البحث.",
+  "Failed to fetch stores": "تعذر تحميل المتاجر. يرجى المحاولة مرة أخرى.",
+  "Failed to fetch categories": "تعذر تحميل الفئات. يرجى المحاولة مرة أخرى.",
+  "Failed to load blogs": "تعذر تحميل المقالات. يرجى المحاولة مرة أخرى.",
+  "Failed to load infos": "تعذر تحميل المعلومات. يرجى المحاولة مرة أخرى."
 }

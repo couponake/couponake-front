@@ -1,5 +1,5 @@
 "use client";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   CopyIcon,
   BadgePercent,
@@ -9,8 +9,9 @@ import {
 } from "lucide-react";
 import { secureHtmlLinks } from "@/lib/htmlUtils";
 import { useTranslations, useLocale } from "next-intl";
+import { usePathname } from "next/navigation";
 import { useStore } from "@/store";
-import { useCopyToClipboard } from "@uidotdev/usehooks";
+import { copyCode, openDestination } from "@/lib/copy-and-open";
 import { cn, useCoupon } from "@/lib/utils";
 import { toast } from "@/components/ui/custom-toast";
 import {
@@ -24,55 +25,85 @@ import { Button } from "@heroui/button";
 
 interface Props {
   storeName?: string;
+  storeId?: number | string | null;
 }
 
-const ShowCouponDetails = ({ storeName }: Props) => {
+const ShowCouponDetails = ({ storeName, storeId }: Props) => {
   const t = useTranslations();
   const local = useLocale();
+  const pathname = usePathname();
   const { selectedCoupon: coupon, setSelectedCoupon } = useStore(
     (store) => store,
   );
   const [isCouponCopied, setIsCouponCopied] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [_, copyToClipboard] = useCopyToClipboard();
+
+  useEffect(() => {
+    return () => {
+      setSelectedCoupon(null);
+    };
+  }, [pathname, setSelectedCoupon]);
 
   const toggleIsOpen = () => {
     setSelectedCoupon(null);
   };
-  if (!coupon) return null;
 
-  const handleCopyCoupon = async () => {
+  const hasStoreId =
+    storeId !== undefined &&
+    storeId !== null &&
+    String(storeId).trim() !== "" &&
+    !Number.isNaN(Number(storeId));
+  const hasCouponStoreId =
+    coupon?.store_id !== undefined &&
+    coupon?.store_id !== null &&
+    String(coupon.store_id).trim() !== "" &&
+    !Number.isNaN(Number(coupon.store_id));
+
+  if (
+    !coupon ||
+    (hasStoreId &&
+      hasCouponStoreId &&
+      Number(storeId) !== Number(coupon.store_id))
+  ) {
+    return null;
+  }
+
+  const handleCopyCoupon = (event?: React.MouseEvent<HTMLButtonElement>) => {
     if (coupon?.code) {
-      copyToClipboard(coupon?.code ?? "");
-      setIsCouponCopied(true);
-
-      (window as any).gtag?.("event", "coupons_copy", {
-        event_category: coupon?.slug,
-        event_title: coupon?.title,
-        coupon_id: coupon?.id,
-        coupon_code: coupon?.code,
-        store_name: coupon?.store_slug ?? coupon?.slug,
-        store_id: coupon?.store_id,
+      copyCode(coupon.code, event?.currentTarget ?? null, () => {
+        setIsCouponCopied(true);
+        toast.success(t("Coupon copied successfully"));
+        setTimeout(() => {
+          setIsCouponCopied(false);
+        }, 2000);
       });
 
       // eslint-disable-next-line react-hooks/rules-of-hooks
-      await useCoupon(coupon?.id);
-      toast.success(t("Coupon copied successfully"));
+      void Promise.resolve(useCoupon(coupon?.id)).catch(() => {});
 
-      setTimeout(() => {
-        const link = document.createElement("a");
-        link.href =
-          coupon.landing_page === null
-            ? coupon?.url
-            : coupon?.landing_page?.path;
-        link.target = coupon.landing_page === null ? "_blank" : "_self";
-        link.rel = "nofollow";
-        link.click();
-      }, 1000);
+      try {
+        if (typeof window !== "undefined") {
+          (window as any).gtag?.("event", "coupons_copy", {
+            event_category: coupon?.slug,
+            event_title: coupon?.title,
+            coupon_id: coupon?.id,
+            coupon_code: coupon?.code,
+            store_name: coupon?.store_slug ?? coupon?.slug,
+            store_id: coupon?.store_id,
+          });
+        }
+      } catch {
+        // Ignore analytics errors so store navigation still runs
+      }
 
-      setTimeout(() => {
-        setIsCouponCopied(false);
-      }, 2000);
+      const href =
+        coupon.landing_page === null
+          ? coupon?.url
+          : coupon?.landing_page?.path;
+      const target: "_self" | "_blank" =
+        coupon.landing_page === null ? "_blank" : "_self";
+      if (href) {
+        openDestination({ href, target });
+      }
     }
   };
 
@@ -164,7 +195,7 @@ const ShowCouponDetails = ({ storeName }: Props) => {
                   </div>
                 )}
                 <button
-                  onClick={() => handleCopyCoupon()}
+                  onClick={(event) => handleCopyCoupon(event)}
                   className={cn(
                     "m-2 flex cursor-pointer items-center gap-3 rounded-full transition-all duration-300 bg-main-600 px-4 py-2 text-sm text-white xs:px-8 xs:py-4 xs:text-lg",
                     isCouponCopied && "bg-green-600",

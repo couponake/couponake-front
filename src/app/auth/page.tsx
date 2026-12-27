@@ -182,6 +182,7 @@ const AuthPage = () => {
         <p className="text-body-5 font-light text-neutral-600">
           {t("auth.already_have_account")}{" "}
           <Link
+            prefetch={false}
             target="_self"
             href="/auth/login/"
             className="font-bold underline"

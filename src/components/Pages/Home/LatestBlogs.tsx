@@ -85,7 +85,7 @@ const LatestBlogs = () => {
     );
   }
 
-  if (isError) {
+  if (isError && blogsData.length === 0) {
     return (
       <div className="container">
         <div className="text-center text-red-500 py-10 border rounded-lg">

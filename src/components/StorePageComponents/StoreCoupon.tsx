@@ -8,7 +8,6 @@ import { useStore } from "@/store";
 import { CouponProps } from "@/types";
 import { Avatar, AvatarGroup } from "@heroui/avatar";
 import { Button } from "@heroui/button";
-import { useCopyToClipboard } from "@uidotdev/usehooks";
 import {
   ChevronDown,
   CircleCheckBig,
@@ -89,8 +88,6 @@ const StoreCoupon = ({
 }) => {
   const t = useTranslations();
   const { user, setSelectedCoupon } = useStore((store) => store);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [, copyToClipboard] = useCopyToClipboard();
   const [isDescriptionVisible, setIsDescriptionVisible] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [couponEmojisLocally, setCouponEmojisLocally] = useState<emojiType[]>(

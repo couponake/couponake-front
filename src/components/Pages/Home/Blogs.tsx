@@ -49,7 +49,7 @@ const Blogs = () => {
       await fetchBlogs(page);
       refetch();
     } catch {
-      toast.error("Failed to fetch blogs. Please try again.");
+      toast.error(t("Failed to load blogs"));
     }
   };
 
@@ -118,11 +118,11 @@ const Blogs = () => {
     );
   }
 
-  if (isError) {
+  if (isError && !(blogsData?.blogs?.data?.length > 0)) {
     return (
       <section className="container pb-16">
         <div className="text-center text-red-500">
-          {t("Failed to load blogs. Please try again.")}
+          {t("Failed to load blogs")}
         </div>
       </section>
     );

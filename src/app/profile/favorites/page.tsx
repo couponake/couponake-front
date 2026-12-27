@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import React, { useEffect } from "react";
 import BlurFade from "@/components/ui/blur-fade";
 import AddToFavoriteBtn from "@/components/StorePageComponents/AddToFavoriteBtn";
 import { useStore } from "@/store";
@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { secureHtmlLinks } from "@/lib/htmlUtils";
 import { useQuery } from "@tanstack/react-query";
 import api from "@/lib/api";
-import { User } from "@/types";
+import type { favoritesItem, User } from "@/types";
 
 const Favorites = () => {
   const { user } = useStore((store) => store);
@@ -33,6 +33,26 @@ const Favorites = () => {
     refetchOnWindowFocus: false,
   });
 
+  // The hearts read the shared list: give them the fresh one, in case the visitor
+  // changed favorites in another tab or device.
+  const freshFavorites =
+    status === "success" && !isFetching ? userProfile?.favorites : undefined;
+  useEffect(() => {
+    if (!Array.isArray(freshFavorites)) return;
+    const { user: latest, setUser } = useStore.getState();
+    if (!latest || Number(latest.id) !== Number(userProfile?.id)) return;
+    // The same stores again is no change: writing it would only re-render the profile.
+    const ids = (list: favoritesItem[]) =>
+      list.map((item) => Number(item?.store?.id)).join();
+    if (
+      Array.isArray(latest.favorites) &&
+      ids(latest.favorites) === ids(freshFavorites)
+    ) {
+      return;
+    }
+    setUser({ ...latest, favorites: freshFavorites });
+  }, [freshFavorites, userProfile?.id]);
+
   if (status === "pending" || isLoading || isFetching) {
     return (
       <div className="grid gap-4 sm:grid-cols-2 pt-3 max-h-dvh scrollbar overflow-y-auto w-full">
@@ -53,6 +73,7 @@ const Favorites = () => {
             <BlurFade key={store?.slug} delay={0.25 + idx * 0.05} inView>
               <div className="flex items-center justify-between gap-2 rounded-3xl border border-neutral-100 bg-white p-4 sm:p-5 w-full">
                 <Link
+                  prefetch={false}
                   target="_self"
                   href={`/store/${store?.slug}/`}
                   className="flex flex-1 items-start gap-1 sm:gap-3"

@@ -2,7 +2,7 @@
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card';
 import { toast } from '@/components/ui/custom-toast';
 import { AdItem } from '@/types';
-import { useCopyToClipboard } from '@uidotdev/usehooks';
+import { copyCode } from '@/lib/copy-and-open';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import Image from 'next/image';
@@ -10,27 +10,32 @@ import Link from 'next/link';
 import React from 'react';
 
 export default function AdsItem({ item }: { item: AdItem }) {
-  const [, copyToClipboard] = useCopyToClipboard();
   const t = useTranslations();
   const locale = useLocale();
   const [isHovered, setIsHovered] = React.useState<boolean>(false);
 
   return (
     <Link
+      prefetch={false}
       target="_blank"
       href={item?.url === null ? "" : item?.url}
       rel='nofollow noopener noreferrer'
-      onClick={() => {
-        if (typeof window !== 'undefined' && (window as any).gtag) {
-          (window as any).gtag("event", "deal_click", {
-            deal_id: item?.id,
-            deal_title: item?.title,
+      onClick={(event) => {
+        if (item?.code) {
+          copyCode(item.code, event?.currentTarget ?? null, () => {
+            toast.success(t("Coupon copied successfully"));
           });
         }
 
-        if (item?.code) {
-          copyToClipboard(item?.code);
-          toast.success(t("Coupon copied successfully"));
+        try {
+          if (typeof window !== 'undefined' && (window as any).gtag) {
+            (window as any).gtag("event", "deal_click", {
+              deal_id: item?.id,
+              deal_title: item?.title,
+            });
+          }
+        } catch {
+          // Ignore analytics errors
         }
       }}
     >
