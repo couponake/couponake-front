@@ -65,6 +65,35 @@ export async function getAllStoresData(
   }
 }
 
+// New and changed stores of the last 20 days, newest first. Read live and never caught:
+// an API failure must answer 500, not a valid empty sitemap.
+export async function getLatestStores(): Promise<StoreProps[]> {
+  const res: any = await api.dynamic("stores/all-stores?changed_days=20&per_page=1000");
+  return res.stores;
+}
+
+// <lastmod> only when the API reports a real content change; never a generated timestamp.
+export function storesSitemapXml(slugs: string[], lastmods: (string | undefined)[]): string {
+  const urls = slugs
+    .map((slug, i) => `
+    <url>
+      <loc>https://couponake.com/store/${encodeURI(slug)}/</loc>
+      ${lastmods[i] ? `<lastmod>${lastmods[i]}</lastmod>` : ""}
+      <changefreq>daily</changefreq>
+      <priority>1.0</priority>
+    </url>
+  `)
+    .join("");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="/sitemapXSL/sitemap-stores.xsl"?>
+<urlset 
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+>
+  ${urls}
+</urlset>`;
+}
+
 export async function getAllCountries(): Promise<string[]> {
   try {
     const countries: string[] = [];

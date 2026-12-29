@@ -44,6 +44,9 @@ export async function GET() {
   //main urls
   const URLs: string[] = [];
 
+  if (settings.stores) {
+    URLs.push(`${baseURL}stores-latest.xml`);
+  }
   URLs.push(`${baseURL}main.xml`);
   if (settings.countries) {
     URLs.push(`${baseURL}countries.xml`);
