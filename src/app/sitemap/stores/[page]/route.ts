@@ -1,9 +1,6 @@
 import { getSitemapSettingEnabled } from "@/services/getSitemapIndexingSettings";
-import { getAllStoresData } from "@/lib/sitemap-utils";
+import { getAllStoresData, storesSitemapXml } from "@/lib/sitemap-utils";
 import { NextResponse } from "next/server";
-
-// <lastmod> only when the API reports a real content change; never a generated timestamp.
-const lastmod = (d?: string) => (d ? `<lastmod>${d}</lastmod>` : "");
 
 export async function GET(
   request: Request,
@@ -19,28 +16,7 @@ export async function GET(
   const page = resolvedParams?.page;
   const pageNumber = parseInt(page, 10);
   const stores = await getAllStoresData(pageNumber);
-  const baseURL = "https://couponake.com/store/";
-
-  const urls = stores.storesSlugs
-    .map((slug, i) => {
-      return `
-    <url>
-      <loc>${baseURL}${encodeURI(slug)}/</loc>
-      ${lastmod(stores.lastmods[i])}
-      <changefreq>daily</changefreq>
-      <priority>1.0</priority>
-    </url>
-  `;
-    })
-    .join("");
-
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<?xml-stylesheet type="text/xsl" href="/sitemapXSL/sitemap-stores.xsl"?>
-<urlset 
-  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
->
-  ${urls}
-</urlset>`;
+  const xml = storesSitemapXml(stores.storesSlugs, stores.lastmods);
 
   return new NextResponse(xml, {
     headers: {

@@ -68,6 +68,7 @@ const nextConfig: NextConfig = {
       { source: "/sitemap/blogs.xml", destination: "/sitemap/blogs" },
       { source: "/sitemap/countries.xml", destination: "/sitemap/countries" },
       { source: "/sitemap/stores.xml", destination: "/sitemap/stores" },
+      { source: "/sitemap/stores-latest.xml", destination: "/sitemap/stores-latest" },
       { source: "/sitemap/categories.xml", destination: "/sitemap/categories" },
       {
         source: "/sitemap/stores-images.xml",
