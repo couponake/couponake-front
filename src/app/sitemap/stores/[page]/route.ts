@@ -27,8 +27,8 @@ export async function GET(
     <url>
       <loc>${baseURL}${encodeURI(slug)}/</loc>
       ${lastmod(stores.lastmods[i])}
-      <changefreq>weekly</changefreq>
-      <priority>0.8</priority>
+      <changefreq>daily</changefreq>
+      <priority>1.0</priority>
     </url>
   `;
     })
